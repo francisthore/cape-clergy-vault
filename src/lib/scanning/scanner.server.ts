@@ -274,17 +274,23 @@ export class ClamAvScanner implements MalwareScanner {
     }
   }
 }
+export function selectedScannerProvider(
+  environment: Record<string, string | undefined> = process.env,
+): "clamav" | "bouncer" {
+  const provider = environment["CAPE_SCANNER"] ?? "clamav";
+  if (provider !== "clamav" && provider !== "bouncer")
+    throw Error(
+      "Only ClamAV or Bouncer may be configured; test doubles require explicit test injection",
+    );
+  return provider;
+}
 export function configuredScanner(): MalwareScanner {
-  const provider = process.env["CAPE_SCANNER"] ?? "clamav";
+  const provider = selectedScannerProvider();
   if (provider === "bouncer")
     return new BouncerScanner({
       apiKey: process.env["BOUNCER_API_KEY"] ?? "",
       uploadHost: process.env["BOUNCER_UPLOAD_HOST"] ?? "",
     });
-  if (provider !== "clamav")
-    throw Error(
-      "Only ClamAV or Bouncer may be configured; test doubles require explicit test injection",
-    );
   return new ClamAvScanner({
     socketPath: process.env["CAPE_CLAMD_SOCKET"] ?? "/run/clamav/clamd.sock",
     maxDefinitionAgeHours: Number(process.env["CAPE_SCAN_MAX_DEFINITION_AGE_HOURS"] ?? 48),

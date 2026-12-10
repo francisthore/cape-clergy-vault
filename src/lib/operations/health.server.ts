@@ -1,9 +1,8 @@
 import { statfs, lstat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import type { ScannerHealth } from "../scanning/scanner.server.ts";
 export type ReadinessDependencies = {
   database: () => Promise<void>;
-  scanner: () => Promise<ScannerHealth>;
+  scanner: () => Promise<{ ready: boolean }>;
   storage: () => Promise<{ freeBytes: number; freeInodes: number }>;
 };
 export async function readiness(deps: ReadinessDependencies) {
@@ -46,7 +45,8 @@ export async function handleHealth(path: string) {
   if (!cached || Date.now() - lastCheck > 15000) {
     lastCheck = Date.now();
     cached = (async () => {
-      const { configuredScanner } = await import("../scanning/scanner.server.ts");
+      const { configuredScanner, selectedScannerProvider } =
+        await import("../scanning/scanner.server.ts");
       const state = await readiness({
         database: async () => {
           const secret = process.env["BETTER_AUTH_SECRET"],
@@ -63,7 +63,15 @@ export async function handleHealth(path: string) {
             await connection
           ).client`select 1`;
         },
-        scanner: () => configuredScanner().health(AbortSignal.timeout(10000)),
+        scanner: async () => {
+          const provider = selectedScannerProvider();
+          const { readScannerStatus } = await import("./scanner-status-reader.server.ts");
+          const { scannerReadinessFromStatus } = await import("./scanner-status.ts");
+          const worker = await readScannerStatus(provider);
+          return scannerReadinessFromStatus(provider, worker, () =>
+            configuredScanner().health(AbortSignal.timeout(10000)),
+          );
+        },
         storage: async () => {
           const root = process.env["CAPE_STORAGE_ROOT"] ?? ".local/storage";
           const stat = await lstat(root);

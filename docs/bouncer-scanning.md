@@ -116,7 +116,13 @@ provider reads back off exponentially from 60 seconds to an hour, with five fail
 Crashed leases count toward the relevant bounds. Invalid/failed/suspicious/integrity,
 missing-object and unsafe-destination results require investigation; none authorize
 bytes. Bouncer outages leave ordinary DB/storage-backed application service usable.
-Web readiness can be degraded; the web does not need the Bouncer secret.
+The retained production application release can report degraded readiness because its
+web process defaults to ClamAV while the worker uses Bouncer. The locally prepared
+[C3-R1 candidate](phase-c3-r1-provider-aware-readiness.md) observes a scanner-owned,
+bounded status file without giving the web a Bouncer secret. A successful status
+observation proves the authenticated usage endpoint and remaining allowance, not a
+new scan or worker queue progress. The correction is not active until the controlled
+release and its live acceptance pass.
 
 ## Free allowance and monitoring
 

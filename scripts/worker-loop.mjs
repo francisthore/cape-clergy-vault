@@ -51,6 +51,21 @@ let stopping = false,
   child,
   timer,
   wake;
+let readinessPublisher;
+if (kind === "scanner" && process.env.CAPE_DATABASE_MODE === "production") {
+  try {
+    const { ScannerReadinessPublisher } = await import("./scanner-readiness-publisher.ts");
+    readinessPublisher = new ScannerReadinessPublisher({
+      onFailure: () => console.error("scanner.readiness_publish_failed"),
+    });
+    await readinessPublisher.start();
+  } catch {
+    // Scan processing remains governed by its existing fail-closed database workflow.
+    // Missing or stale status makes web readiness degrade independently.
+    console.error("scanner.readiness_start_failed");
+    readinessPublisher = undefined;
+  }
+}
 for (const signal of ["SIGTERM", "SIGINT"])
   process.on(signal, () => {
     stopping = true;
@@ -73,6 +88,9 @@ process.exitCode = await supervise({
       child = undefined;
     }),
   report: (status) => {
+    void readinessPublisher
+      ?.recordCycle(status.exit)
+      .catch(() => console.error("scanner.readiness_publish_failed"));
     console.log(
       JSON.stringify({ event: "worker.cycle", kind, correlationId: randomUUID(), ...status }),
     );
@@ -85,3 +103,4 @@ process.exitCode = await supervise({
       timer = setTimeout(resolve, 60000 + Math.floor(Math.random() * 5000));
     }),
 });
+await readinessPublisher?.stop().catch(() => console.error("scanner.readiness_publish_failed"));

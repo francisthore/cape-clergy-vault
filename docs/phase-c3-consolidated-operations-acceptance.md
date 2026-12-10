@@ -1,0 +1,37 @@
+# Consolidated V1 recovery, operations and human acceptance
+
+**10 December 2026.** This sheet carries forward [C2's canonical requirement matrix](phase-c2-production-acceptance-reconciliation.md) for L13–L15 and G03–G05. It records the minimum remaining evidence for the consolidated production package. It does not supersede the C3 host/security record or approve a production change.
+
+## Evidence already held
+
+| Subject | Applicable evidence | Acceptance limit |
+| --- | --- | --- |
+| Recovery implementation | The 23 November local Phase 4 paired, authenticated-encryption drill passed on disposable PG18, including tamper/wrong-key rejection, object/DB pairing, leases and approval-reference checks. | This does not establish a production backup, off-host custody, isolated PG16 restore, key recovery or measured RPO/RTO. Do not rerun the same local drill simply to reproduce it. |
+| Monitoring and delivery | Four production units were active; two reviewer worker cycles failed around 14:30 and 14:40 SAST on 10 December, then later delivery succeeded. HTTPS live passed. Scanner worker was previously exercised with Bouncer. | Reviewer incident OPS-2026-12-10-01 stays open pending cause, queue/provider impact and alert evidence. Web `degraded` is not full readiness; scanner provider health needs its own current evidence. A successful cycle or delivered message does not prove the alert route. |
+| Human paths | Local Chromium responsive journeys and axe checks are recorded in [browser acceptance](browser-acceptance.md). A production invitation, acceptance, assignment and review journey succeeded. | Physical iPhone/Android, human assistive technology, shared-device negative controls and human sign-off remain open. UX-2026-12-10-01 remains deferred unless it blocks a mandatory accessible decision. |
+
+## Passive operator batch
+
+Ignored scripts `05-readonly-backup-status.sh` and `06-readonly-worker-monitoring.sh` under `.local/production-verification/final/` require **root** on `vm400masc`. The operator reviews, transfers and runs them. The first reports only backup directory metadata, presence/count of Cape timer and cron names, available PostgreSQL tool majors and GPG presence. It reads no archive or key. The second reports aggregate systemd and structured `worker.cycle` outcomes for scanner, approval and reviewer over a bounded journal sample, without raw logs, correlation IDs or message bodies. Both fail if host, identity, commands or bounded diagnostics are unavailable.
+
+These results can locate existing custody and scheduling records for **L14/G03**, and establish recent worker freshness/failure evidence for **L15/G03**. A timer or file count is not proof of successful, encrypted, paired, off-host or restorable backups. A zero failed-cycle count in this limited sample is not incident closure. Neither script verifies live queue ages, provider quota, alert delivery or acknowledgement; retrieve those from the existing guarded worker/DB reports and the on-call incident record. The missing `CAPE_MONITOR_SERVICE` login alias must not be invented. The currently approved guarded database credential mechanism or a documented protected monitor role is required for aggregate SQL reporting.
+
+## Controlled recovery exercise — L14/G03
+
+First reconcile restricted existing records for a successful production DB/object pair: scheduler result, encryption format and authentication result, ciphertext digest, off-host destination and retention/holds, key custodian and independent recovery, and an isolated PG16 restore with timing and approval-reference checks. Record safe evidence references only. If any mandatory item remains missing, the host owner and backup custodian must authorize a bounded quiesced exercise following [the deployment runbook](v1-deployment-runbook.md#coordinated-backup-and-restoration) and [backup recovery guidance](backup-recovery.md). The proposed 24-hour RPO and one-business-day RTO remain proposals until formally adopted.
+
+The controlled package requires reviewed, actual protected backup/restore connection services or an equivalently guarded mechanism; an approved encrypted scratch path with adequate space; an approved off-host destination; separate key custodian and recovery procedure; a new isolated PG16 target; provider egress blocked for the restored system; and a named stop/rollback operator. Without those concrete inputs, an executable backup or restore command would invent authority or risk live data. No such script is released here. The operator must approve exact inputs and commands before execution. Quiesce only Cape writers, record last committed transaction and paired object cutoff, hash and authenticate the encrypted pair, verify off-host ciphertext, restore to the isolated target, inspect migration/release/grant compatibility, restricted inventory, immutable histories, current confidential decisions and leases before any scanner start, measure RPO/RTO, and securely retire temporary plaintext under the approved retention policy. Never restore over the live database, start restored provider workers or print file names, document data, credentials or keys in the acceptance transcript.
+
+## Operational and human acceptance — L13/L15, G03/G04/G05
+
+For L15/G03, collect safe current queue age/exhaustion counts, Bouncer quota/provider status from the scanner-only path, reviewer and approval cycle freshness, backup age, disk/inode and cgroup thresholds, and release retention for **both** active application and separate invitation operator releases. Perform one separately approved alert exercise with a synthetic stale-worker or queue condition and backup-age signal. Record delivery to the on-call route, acknowledgement time, deputy escalation, containment, recovery and post-exercise cleanup. Do not induce actual provider exhaustion, expose real documents, restart services or clear ambiguous jobs for the sake of an alert. Reconcile OPS-2026-12-10-01 cause and impact separately.
+
+For L13/G04, one coordinated disposable-account journey should record tester, release, date, device/browser/AT versions, expected/observed result, issue and retest for:
+
+1. Desktop keyboard and a screen reader through registration, authentication, approval, reviewer invitation/assignment/decision and private repository download; inspect focus, labels and status announcements.
+2. Physical iPhone Safari/VoiceOver and Android Chrome/TalkBack through cookie expiry, PDF upload/status, private download, reviewer dialog, errors, rotation and touch targets.
+3. 200%/400% zoom or text scaling, high contrast/forced colors and reduced motion without lost controls or obscured validation.
+4. Two-account shared-device sign-out, expired/revoked and unassigned access denial, with no private cached response reusable offline.
+5. Scan/email/unavailable-PDF/stale-revision failures and short reviewer notes in UX-2026-12-10-01; an accessible, actionable error and preserved input are required. If the issue blocks a required decision, L13 fails pending an approved fix and retest.
+
+The [manual acceptance sheet](manual-accessibility-acceptance.md) remains the sign-off record. An independent reviewer reconciles these results, backup/restore and alert evidence, C1b and host capacity, scoped governance decisions, support/deputy contacts, release compatibility and residual risks before a dated owner **GO / NO-GO** and rollback decision. General deployment approval does not replace the separate privacy, confidential-processing or final exposure decisions.
