@@ -7,7 +7,7 @@ const names = {
   scanner: ["database-password", "bouncer-key"],
   approval: ["database-password", "resend-key"],
   reviewer: ["database-password", "auth-secret", "resend-key"],
-  operator: ["database-password"],
+  operator: ["database-password", "auth-secret"],
 };
 
 export async function readProductionCredential(

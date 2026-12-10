@@ -255,3 +255,11 @@ operator access still requires independently recorded human authorization and ca
 serve as a single-person approval shortcut. Read [maintenance](pilot-security-maintenance.md)
 and the [approval pack](diocese-pilot-approval-pack.md). No confidential external-PDF
 processing is enabled by this change.
+
+The V1 production release includes only the dedicated `production-reviewer-invite.ts`
+invitation action, not this section's broader local development CLI. The command uses
+the guarded production operator connection, current migration ledger, exact registered
+ID, eligible clergy checks, TTY confirmation and the seven-argument
+`app.reviewer_operator(text,text,uuid,text,text,text,integer)` function. It reads the
+auth secret only from its own systemd credential mount after confirmation. See the
+[V1 deployment runbook](v1-deployment-runbook.md) for the exact transient unit command.

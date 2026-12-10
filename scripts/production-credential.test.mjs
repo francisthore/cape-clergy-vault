@@ -53,6 +53,7 @@ for (const [service, name] of [
   ["reviewer", "resend-key"],
   ["reviewer", "database-password"],
   ["operator", "database-password"],
+  ["operator", "auth-secret"],
 ]) {
   test(`accepts scoped root:root 0440 ${service}/${name}`, async () => {
     const path = pathFor(service, name);
@@ -112,7 +113,8 @@ test("rejects unexpected paths and another service's credential before reading",
     [pathFor("scanner", "auth-secret"), "web", "auth-secret"],
     [pathFor("reviewer", "database-password"), "web", "database-password"],
     [pathFor("web", "bouncer-key"), "web", "bouncer-key"],
-    [pathFor("operator", "auth-secret"), "operator", "auth-secret"],
+    [pathFor("web", "auth-secret"), "operator", "auth-secret"],
+    ["/etc/cape-vault/secrets/operator/auth-secret", "operator", "auth-secret"],
   ]) {
     const mock = fixture(path);
     await assert.rejects(readProductionCredential(path, service, name, mock.fs));

@@ -48,6 +48,24 @@
 
 7. In an approved **synthetic** provider window, restrict ingress, use only the approved provider account, recipients and synthetic queue, and configure the app's exact origin. Independently verify the domain and sender in Resend. Use the guarded settings operator's `authorize-domain DOMAIN` and confirm the exact sender against the decision. Dynamic DB `transactional_enabled` and `notifications_enabled`, `EMAIL_PROVIDER=resend`, `EMAIL_DOMAIN_VERIFIED=true` and the three mail credential drop-ins must agree. Once the four services are running privately in step 9, complete registration/verification first. Where authorised, use the guarded `scripts/db/administration-operator.ts bootstrap EXACT_ID CAPABILITIES DELEGATIONS` interactively for an independently verified registered identity. Follow the [administration runbook](teft-administration.md) for explicit capability lists, independent reviewer invitation, mailbox proof and coordinator assignment. Use the existing settings manager UI for subsequent sender changes. The initial proposed sender must have its own approval before a verification email is attempted.
 
+   For the existing TEFT administrator, use the dedicated production invitation operator only after a different delegated access manager or separately authorized emergency operator has recorded independent exact-identity authorization and the registered mailbox, approval and clergy role have been checked. First verify the checksum-approved release, its internal `MANIFEST.sha256`, current migration check, the reviewed decision record and the pinned Node path. The operator credential source must contain the **same** protected Better Auth secret used by the web and reviewer worker, under separate operator-only custody. This invocation uses the approved Unix socket; use the separately reviewed TLS transport restriction on a TLS deployment. The command displays the exact registered mailbox and requires `INVITE xTQryftK8y4CiJV1hpGw5J2KyHfa7nJZ` at the TTY. It prints only the invitation reference, never the proof.
+
+   ```sh
+   systemd-run --unit=cape-vault-operator --collect --wait --pty \
+     --property=WorkingDirectory=/srv/cape-vault/current \
+     --property=LoadCredential=database-password:/etc/cape-vault/secrets/operator/database-password \
+     --property=LoadCredential=auth-secret:/etc/cape-vault/secrets/operator/auth-secret \
+     --property=NoNewPrivileges=yes --property=ProtectSystem=strict \
+     --property=ProtectHome=yes --property=PrivateTmp=yes \
+     --property=PrivateDevices=yes --property=RestrictSUIDSGID=yes \
+     --property=RestrictAddressFamilies=AF_UNIX --property=UMask=0077 \
+     --setenv=CAPE_DATABASE_MODE=production \
+     --setenv=CAPE_DATABASE_PASSWORD_FILE=/run/credentials/cape-vault-operator.service/database-password \
+     "$CAPE_PINNED_NODE" scripts/db/production-reviewer-invite.ts invite xTQryftK8y4CiJV1hpGw5J2KyHfa7nJZ
+   ```
+
+   After the committed invitation, the already approved reviewer notification worker and mail settings must deliver it while the one-hour proof remains valid. Verify delivery using restricted queue evidence and the intended mailbox; the recipient must authenticate and explicitly accept through the invitation link. Confirm the reviewer grant and invitation acceptance in audit evidence before arranging any exact-revision assignment. A pending or expired invitation gives no reviewer access; repeat issuance needs a separately reviewed decision and no active pending invitation.
+
 8. Only after the actual processing decision and notice for the window are recorded, activate confidential uploads against that decision. Use the exact restricted register ID as the final argument. The register ID is unique. Withdrawal blocks fresh reservations against it. A subsequent decision needs a fresh reference and fresh confidential uploads. Attachments authorised under an earlier decision stay unverified if the earlier reservation never committed. A committed transfer cannot be recalled. If an incident requires an immediate halt, stop the scanner and contain the service as well.
 
    ```sh

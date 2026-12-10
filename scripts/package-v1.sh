@@ -10,7 +10,7 @@ trap 'rm -rf -- "$work"' EXIT
 root="$work/release"
 mkdir -p "$root"
 npm run build
-node_modules/.bin/esbuild scripts/db/{document-scans,approval-notifications,reviewer-notifications,production-maintenance,administration-operator,settings-operator,storage-inventory}.ts \
+node_modules/.bin/esbuild scripts/db/{document-scans,approval-notifications,reviewer-notifications,production-maintenance,administration-operator,production-reviewer-invite,settings-operator,storage-inventory}.ts \
   --bundle --platform=node --format=esm --packages=external --metafile="$work/trace.json" --outdir="$work/trace"
 python3 - "$work/trace.json" "$root" <<'PY'
 import json, shutil, sys
@@ -32,6 +32,8 @@ for name in trace['inputs']:
         raise ValueError(f'Unexpected runtime input: {path}')
     copy(path)
 for required in ('scripts/db/production-maintenance.ts',
+                 'scripts/db/production-reviewer-invite.ts',
+                 'scripts/db/production-reviewer-invite-core.ts',
                  'database/production-migrator.server.ts',
                  'database/migration-plan.server.ts'):
     if not (root / required).is_file():
