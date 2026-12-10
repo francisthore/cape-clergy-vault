@@ -2,6 +2,8 @@
 
 **Production addendum, 10 December 2026:** The operator reports all four V1 units active, two intermittent failed reviewer-worker cycles around 14:30 and 14:40 SAST, automatic recovery and successful later notification delivery. The failures remain open for investigation under [OPS-2026-12-10-01](v1-support-and-feedback.md). The pre-deployment statements below are historical design/status notes; this phase did not independently inspect production monitoring or alert delivery.
 
+**C4 addendum:** Passive worker, queue, budget and notification evidence, the approval-gated monitor and alert installation, and the synthetic alert and acknowledgement exercise are defined in the [C4 final execution package](phase-c4-final-execution-package.md). Later successful cycles do not close OPS-2026-12-10-01.
+
 For the current four-service V1 release, use the [production readiness assessment](v1-production-readiness.md)
 and [deployment runbook](v1-deployment-runbook.md). The V1 maximum is 4 MiB per PDF.
 Confidential transfers require a documented decision recorded under migration 0040.

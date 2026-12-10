@@ -1,5 +1,7 @@
 # Consolidated V1 production execution package
 
+> **Superseded for execution by the [C4 final execution package](phase-c4-final-execution-package.md).** The script digests below are historical. Scripts 01, 30 and 31 have been revised, and 05/06/30 are replaced in the read-only batch by `10-readonly-consolidated-diagnostic.sh`. Use only the C4 digests.
+
 **Prepared 10 December 2026; not executed in production. Verdict: NO-GO for a release window until the gates below are signed.** The [C2 matrix](phase-c2-production-acceptance-reconciliation.md) and [C3 record](phase-c3-production-infrastructure-acceptance.md) remain canonical. This package preserves the current application release `v1-5edb508e-b3353bb1` and separate administrative invitation release `v1-64075efd-invite`. Revd Chesnay and Michel's deployment approval is operator-reported; no written record was fabricated or interpreted as approval of separate privacy decisions.
 
 ## Local artifact and verified scripts

@@ -2,6 +2,15 @@
 
 The [V1 deployment runbook](v1-deployment-runbook.md) gives the quiesced PG16 backup, encryption, off-host verification and isolated restore sequence. The V1 disposable drill also verifies confidential processing decisions, withdrawal, clean evidence and monitoring queries after restore.
 
+**Production implementation (C4, 10 December 2026):** The [C4 final execution package](phase-c4-final-execution-package.md) has the reviewed production design and approval gates:
+
+- the quiesced runner, with public-key-only encryption on the host
+- a read-only pull account for off-host custody
+- an off-host isolated PG16 restore drill that measures RTO and RPO
+- a timer that stays disabled until the first backup is verified off-host
+
+RPO, RTO, retention and key custody still await organisational adoption.
+
 
 No live backup, destructive rotation or existing-database restore is authorized.
 The Phase 4 drill uses **two new disposable Unix-socket PostgreSQL clusters** in a
