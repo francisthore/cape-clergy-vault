@@ -5,8 +5,8 @@ The [V1 deployment runbook](v1-deployment-runbook.md) gives the quiesced PG16 ba
 **Production implementation (C4, 10 December 2026):** The [C4 final execution package](phase-c4-final-execution-package.md) has the reviewed production design and approval gates:
 
 - the quiesced runner, with public-key-only encryption on the host
-- a read-only pull account for off-host custody
-- an off-host isolated PG16 restore drill that measures RTO and RPO
+- an immutable, fully read-back-verified copy to Cloudflare R2 (revision 2); the recovery workstation uses a separate read-only token
+- a workstation isolated PG16 restore drill from R2-fetched copies that measures RTO and RPO
 - a timer that stays disabled until the first backup is verified off-host
 
 RPO, RTO, retention and key custody still await organisational adoption.

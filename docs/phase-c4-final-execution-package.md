@@ -1,273 +1,334 @@
 # Phase C4 final production execution package
 
-**Prepared 10 December 2026 and not yet executed in production.**
+**Revision 2, 10 December 2026.** This revision makes Cloudflare R2 the off-site backup store.
 
-- **Read-only batch A is ready to run.**
-- **Every other batch is NO-GO** until its named inputs and approvals exist.
+Status at a glance:
 
-This package follows on from the [C3 consolidated package](phase-c3-consolidated-production-package.md), the [C2 gate matrix](phase-c2-production-acceptance-reconciliation.md) and the [V1 deployment record](v1-production-deployment-record.md). It does not replace any of them.
+- **Batches A and B have passed in production.** The operator reported the results.
+- **The backup/R2, monitoring and release batches are prepared.** Each one still needs the approvals listed for it.
+- **The controlled capacity exercise is deferred.** It waits for the planned VPS upgrade.
 
-**Candidate and approvals:**
+This package follows on from the [C3 consolidated package](phase-c3-consolidated-production-package.md), the [C2 gate matrix](phase-c2-production-acceptance-reconciliation.md) and the [V1 deployment record](v1-production-deployment-record.md). It does not replace them.
 
-- The application candidate is unchanged: `.local/releases/cape-vault-v1-HuhIjVVN.tar.gz`, SHA-256 `5eb1351294c7538bd21823e27f4df7073540cba90ee3d5446c336922a2db2d4e`. It is already on the VPS and has been verified there.
-- No application change was needed, so there is no rebuild.
-- Node provenance remains credited.
+The application candidate is unchanged: `.local/releases/cape-vault-v1-HuhIjVVN.tar.gz`, SHA-256 `5eb1351294c7538bd21823e27f4df7073540cba90ee3d5446c336922a2db2d4e`.
+
+- It has already been transferred to the VPS and verified there.
+- No application defect was found, so the candidate has not been rebuilt.
+- Node provenance passed, and the provider-aware Bouncer readiness correction is included.
 - Confidential processing stays disabled.
-- Revd Chesnay and Michel's deployment approval is operator-reported. It is not a written privacy, retention or processing decision.
 
-## Corrected predeployment failure (Workstream A)
+Revd Chesnay and Michel's deployment approval was reported by the operator. It is not a written privacy, retention, processing or storage decision.
 
-**What failed.** The production run of revision 1 reported `ValueError: namespace init unavailable` and `FINAL_PRE|host_preflight|FAIL`.
+## Production evidence received (operator-reported)
 
-**Root cause: a defect in the verification script, not an isolation defect.**
+### Batch A: read-only
 
-- Revision 1 required each unit's namespace PID 1 to run as `cape-vault-storage`.
-- That is true only for web and scanner. Approval runs as `cape-vault-approval` and reviewer as `cape-vault-reviewer`, through `setpriv --reuid`.
-- So web and scanner passed and approval failed. This matches the unit templates and the C3 namespace evidence.
-- No race, cgroup or namespace logic fault was found.
+- The corrected predeployment check passed.
+- All four namespace identities passed: one PID 1 per unit, with the expected UID, pinned Node, separate PID namespace, no capabilities, `NoNewPrivs` set and seccomp mode 2.
+- The credential-isolation and scanner status-directory restrictions passed.
+- The immutable release archive digest passed.
 
-**Revision 2 of `01-readonly-predeployment.sh`:**
+### Batch B: guarded read-only report
 
-- **Identity checks.** It cross-checks each unit's systemd `User=` against a fixed per-unit map. It requires exactly one process in the unit cgroup whose `NSpid` ends in namespace PID `1`, and that process must have:
-  - the expected UID
-  - the pinned Node executable
-  - a PID namespace different from the host's
-  - all five capability sets at zero
-  - `NoNewPrivs=1`
-  - seccomp mode 2
-- **Retries.** It retries at most three times, one second apart, and only when a process exits during the scan or no candidate exists yet. An ambiguous candidate or a wrong identity fails at once.
-- **Status directory, web and scanner.** It still requires the scanner status directory to be read-only and readable from web's namespace, and read-write from scanner's.
-- **Status directory, approval and reviewer.** These are now checked negatively. From their own namespace, as their own UID, access must be denied (or the path must be absent).
+The report ran at 2026-12-10T17:21:58Z. Its evidence is in `/root/cape-final-evidence/20261210T172158Z-11`.
 
-Acceptance is stricter than before, not weaker. The check still observes mounts and access, not a write-denial experiment. That limitation is the same one C3 recorded.
-
-## Batches and GO/NO-GO
-
-All scripts live under the Git-ignored `.local/production-verification/final/`. Each script:
-
-- runs Bash with `-euo pipefail` and turns off `set -x` tracing and pagers
-- checks the host (`vm400masc`) and root, except script 40, which refuses to run on the VPS
-- bounds external calls
-- prints only fixed, allow-listed `PREFIX|key|value` lines
-
-| Batch | Scripts | Kind | Verdict |
-| --- | --- | --- | --- |
-| A | 01, 10 | Read-only | **GO** |
-| B | 11 | Guarded read-only database and storage report (transient operator unit, owner credential) | **GO when the operator approval reference exists** |
-| C | 20 `install-backup` → 21 `--approved-manual` → 40 `pull-verify` → 40 `restore-drill` (off-host) → 20 `enable-backup-timer` | Controlled backup and recovery | **NO-GO** until custody inputs and approvals exist |
-| D | 31 `--approved-observation [--generate-web-load]` | Controlled capacity observation | **NO-GO**: host CPU pressure (avg10 61.91%) fails the precondition. The script refuses to start load |
-| E | 20 `install-monitor` → 24 `--synthetic-alert` / `--acknowledge` → 20 `enable-monitor-timer` | Controlled monitoring and alerting | **NO-GO** until the alert route, on-call roles and exercise approval exist |
-| F | 02 → 04 → (09 only if separately approved) | Release activation, acceptance and rollback (unchanged from C3) | **NO-GO** until gates L01–L16 and G01–G05 are signed |
-
-**Superseded scripts.**
-
-- Script 10 supersedes 05, 06 and 30 for this batch. Script 30 has been kept, with its contract corrected:
-  - The duplicate `pids_max` key is now `pids_limit` (the limit) alongside `pids_events_max_cumulative` (the event counter).
-  - All cumulative counters now carry a `_cumulative` suffix.
-- Script 08 is local only.
-- Script 40 runs only on the off-host custody machine.
-- Neither 08 nor 40 is transferred to the VPS.
-
-### Script digests
-
-| Script | SHA-256 |
+| Area | Result |
 | --- | --- |
-| `01-readonly-predeployment.sh` | `c9f5e02ddf78a2f2854f00d65beab7eaa522c3e09812e26e689fcb76008d41cc` |
-| `02-controlled-release-activation.sh` | `45aca5eb1571d5111a5ada9fc7e1675ca7757a8211bb95de46be00839bebd689` |
-| `04-readonly-postdeployment-acceptance.sh` | `9796f8294bf317d0c328bda92ce090333157667d4feccc669eea134837a63bd3` |
-| `08-local-node-provenance.sh` | `7e60db70120931fb36adcdd5f067cba33e240dcb23754ddaaa41e30427b204e1` |
-| `09-controlled-rollback.sh` | `12ac010ad0154f6f55124a7a321ee3538789d2cb9244b6bc7756180ca85f4d19` |
-| `10-readonly-consolidated-diagnostic.sh` | `aa892a54425d59141d0b61fec07c8d9d37d793a7c5fc3c0996517bccd2769c11` |
-| `11-guarded-readonly-operations-report.sh` | `b1154fc462979495e57a6b9962f8aaf806296a94c43ae4be35733fca9a646179` |
-| `20-controlled-operations-install.sh` | `10cb0f4712258db97099dd29de4bbe3f3fd9dacb82e99f30c0cad7dd26060608` |
-| `21-cape-vault-backup.sh` (pinned in 20) | `5d8c4b830a274456460eaf6040db0a93be34275f4fa5c239943bfba033f03db2` |
-| `24-cape-vault-monitor.sh` (pinned in 20) | `b9bf5f0a3f4d6142a103197cb256212a651ed9101bf8cba70057b67928c11eb9` |
-| `30-readonly-capacity-baseline.sh` | `c890cf04fd96081d5f125751124fe29d332cdb837c7798b482ad477345e5a96a` |
-| `31-controlled-capacity-observer.sh` | `e54231cd768a024c11d6f535d6af004523a0350a63f2bc710d54d963566e07eb` |
-| `32-readonly-c1b-evidence-index.sh` | `694e8f6d6b171b6d5703d422350a7fe00b77a5b06731e7c34412eea8f4d3512d` |
-| `40-offhost-backup-custody.sh` | `fb4c7772cefb7d11a715bb231da4150805665274f0d9502ff241c264333a3847` |
+| Maintenance audit | Exit code 0 |
+| Database | PostgreSQL 16; 41 applied migrations; 30 RLS application tables |
+| Identity checks | Database identity and read-only transaction passed |
+| Scanning | No exhausted or outstanding scan jobs; no expired scanner leases; scanner budget not blocked |
+| Notifications | No pending or exhausted jobs |
+| Storage | Three available documents; zero storage-inventory findings; zero unknown objects |
+| Confidential scanning | Zero active decisions |
 
-### Local validation
+**Approval reference for the Batch B run.** The 17:21:58Z run printed `approval_reference_present|YES`, so a reference was supplied. That revision of script 11 did not store the value.
 
-**Static checks.** All 16 scripts pass `bash -n` and ShellCheck 0.8.0 at `-S style`. All 29 embedded Python blocks compile. No script contains secret literals.
+- Copy the reference into the restricted acceptance record from the operator's own approval record. No value is assumed here.
+- If the operator exported the reference in the deploy shell, `grep -ho 'CAPE_OPERATOR_REPORT_APPROVAL_REF=[A-Za-z0-9._-]*' ~/.bash_history | tail -1` shows it. The value is not secret.
+- Script 11 now writes the reference to `approval-reference.txt` in each new evidence directory.
 
-**Disposable local PostgreSQL cluster (socket only, all 41 migrations applied):**
+## Off-site backup design: Cloudflare R2
 
-- The SQL in 11 and 21 ran successfully: identity and marker, read-only transaction, 41 ledger rows, 30 RLS tables, 35 exact row counts.
-- Script 21's emulated pair was encrypted only to the custodian's encryption subkey. There was no literal packet and no secret key on the "host".
-- Script 40 `pull-verify` reported `OFFHOST_CIPHERTEXT_VERIFIED`.
-- Script 40 `restore-drill` passed:
-  - ledger fingerprint and rows matched, with 0 of 35 row-count mismatches
-  - the attempt to delete from audit was rejected with `55000`
-  - objects reconciled
-  - the workspace was destroyed
-  - the result was `LOCAL_TEST_ONLY_PG17_NOT_ACCEPTANCE_EVIDENCE`
-- Negative controls all failed closed and left no scratch data:
-  - tampered ciphertext was quarantined
-  - a receipt digest mismatch failed
-  - tampered ciphertext with a matching digest failed at decryption
-  - the wrong key failed at decryption
-  - an object changed after hashing failed the manifest check
-- Script 20's key gate accepted the correct fingerprint, refused a wrong one and detected secret-key material.
+MTS selected Cloudflare R2. The operator reports the following setup, done without uploading any production data:
 
-**Still unproven locally.** Systemd, cgroup v2, PSI, namespaces and journal behaviour in 01, 10, 11, 21, 24 and 31 can only be proven on the VPS.
+- bucket `cape-vault-backups`
+- rclone remote `r2-cape-vault`, configured in `/etc/cape-vault/backup/rclone.conf` (mode 0600, directory 0700)
+- dedicated bucket-scoped credentials
+- public access disabled
+- a successful listing
 
-## Backup and recovery (Workstream B, highest priority)
+The scripts below check this configuration in place. They never read or print it. The OneStop Kitchen R2 backups are not touched.
 
-### Design
+### Backup flow (`cape-vault-backup`, script 21 revision 2)
 
-1. **Consistency.** The runner quiesces only the active Cape units and confirms their cgroups are empty. It then records a `REPEATABLE READ READ ONLY` cutoff that requires zero Cape service sessions and zero other operator sessions. Shared PostgreSQL and neighbours are never stopped.
-2. **Database dump.** `pg_dump --format=custom --no-owner --no-acl` runs through the guarded `cape-vault-operator` transient unit (PG16 client only), followed by a `pg_restore --list` check.
-3. **Objects and manifests.** It records a SHA-256 manifest of the objects, the release manifest, exact row counts for every application, auth and migration table, and the ledger fingerprint.
-4. **Encryption.** It builds a POSIX tar and encrypts it with GnuPG public-key encryption (AES-256) to one custodian fingerprint.
-   - The host keyring must contain exactly one usable encryption public key and **no secret key**.
-   - The runner verifies that the ciphertext targets only that encryption subkey.
-5. **Receipt.** The receipt holds no names: identifiers, times, counts, digests and tool versions only. Ciphertext and receipt are written as `.partial` files, then moved atomically.
-6. **Off-host custody (pull model).** The off-host machine pulls through a `cape-backup-pull` account restricted to `restrict,from=<IP>,command="rrsync -ro …/outbox"` with pinned host keys. The VPS holds no credential for the off-host machine.
-7. **Isolated restore.** It runs off-host into a new, socket-only PG16 cluster in encrypted scratch space, with `--single-transaction --no-owner --no-acl`. It then verifies ledger, rows, RLS, append-only audit and object reconciliation, and reports measured RTO and RPO. It never connects to production, and scanner and mail never start.
-8. **Scheduling and monitoring.**
-   - The daily timer stays installed but disabled until one approved manual backup has been verified off-host.
-   - The monitor alerts on backup age (default 26 h), failed runs and backup-volume space once the timer is enabled.
+1. **Quiesce.** Stop the four Cape units only. Shared PostgreSQL and the neighbouring services keep running. Confirm the Cape cgroups are empty and that no Cape or other operator database sessions exist.
+2. **Cut-off record.** Record the cut-off time, the ledger fingerprint and exact row counts.
+3. **Dump and manifest.** Run `pg_dump` (PG16, custom format) through the guarded transient operator unit. Take a SHA-256 manifest of every private object.
+4. **Encrypt.** Build one tar stream and encrypt it with OpenPGP to the custodian's public key only.
+   - The host keyring must hold exactly one usable public encryption key.
+   - It must hold no secret key.
+   - The key must not expire within 14 days.
+   - The resulting ciphertext must name only the custodian's encryption subkey and contain no literal packet.
+5. **Resume and receipt.** Restart the units. Write a receipt containing no names, and move both the ciphertext and the receipt into place atomically.
+6. **Upload to R2.** This step runs only after the configuration records an approved upload reference.
+   - Each local pair not yet uploaded is copied with `rclone copyto --immutable` to `cape-vault/v1/<YYYY>/<MM>/cape-vault-<UTC id>.tar.gpg`.
+   - The receipt is uploaded last and acts as the completeness marker.
+   - Each object is read back in full and compared by size and SHA-256.
+   - Nothing is ever deleted, moved or synchronised in R2.
+   - An interrupted upload is retried on the next run. If an object already exists with different content, the run fails.
+   - rclone runs with an empty environment, and its diagnostics go to a root-only file that is never printed.
+7. **Local retention.** Seven days by default. A pair is removed locally only after it has been verified in R2. The newest pair is always kept.
+8. **Overlap and failure recording.**
+   - A shared lock on `/run/lock/cape-vault-backup.lock` stops runs overlapping. The monitor's queue probe takes the same lock.
+   - Every failure writes its category to `state/last-failure`, and the monitor turns that into an alert.
+9. **Synthetic check before any real upload.** `--r2-synthetic-check` uploads random data encrypted to the custodian, reads it back, retries idempotently and confirms that tooling refuses a different-content overwrite. With `CAPE_R2_DELETE_PROBE=YES` it also tests whether an R2 bucket lock refuses deletion.
 
-**What it refuses to do:** restore over production, keep a decryption key on the VPS, print documents, credentials or keys, or install schedules without an approval reference.
+### Recovery workstation (scripts 40 and 41)
 
-### RPO/RTO proposal (for adoption, not adopted)
+The operator workstation holds the recovery key and a **separate read-only R2 token** (Object Read only, scoped to the bucket).
 
-These figures are proposals for the responsible office to adopt.
+- **`41 create-key`** creates an `ed25519` certify-only primary key with a `cv25519` encryption subkey (2-year expiry). The passphrase is entered through pinentry, and only the public key is exported for the VPS.
+- **`41 export-recovery-copy`** writes the passphrase-protected secret key, revocation certificate and public key to separately held encrypted media, then proves the copy imports.
+- **`40 r2-synthetic-verify`** decrypts the VPS's synthetic object with the custodian key and confirms that the workstation token cannot write.
+- **`40 fetch-verify`** downloads only new pairs, verifies them against their receipts, and quarantines any mismatch or incomplete pair.
+- **`40 restore-drill`** restores one verified pair into a new socket-only PG16 cluster in encrypted scratch space. It then verifies:
+  - ledger, row counts and RLS
+  - that an audit row cannot be deleted
+  - object reconciliation
 
-- **RPO:** at most 24 h plus pull lag, using one daily backup.
-- **RTO:** the off-host drill measures restore and verification time. Production RTO also needs approved host recovery and release reinstatement steps, which this drill does not measure.
+  It reports the measured RTO and RPO, then destroys all plaintext. It never connects to production.
 
-Adoption belongs in the [privacy approval register](privacy-approval-register.md) together with retention and holds.
+The recovery private key never exists on the VPS.
 
-## Shared-host capacity (Workstream C)
+### Proposed operating defaults (subject to approval)
 
-**Baseline:** MemoryHigh 512 MiB, MemoryMax 640 MiB, about 206 MiB in use, host CPU pressure avg10 61.91%, 199 cumulative throttle events, and 50 of 64 slice tasks. Neighbours had not been assessed.
+| Setting | Proposal | Decision |
+| --- | --- | --- |
+| Schedule | Daily 02:00 `Africa/Johannesburg`. The four Cape units are briefly stopped each night; neighbours are unaffected | Service owner (G-4) |
+| Local encrypted copies | 7 days, kept only after R2 verification | Responsible office (G-5) |
+| R2 retention | 30 days via an R2 lifecycle rule on `cape-vault/v1/`. Recommended: a 30-day bucket-lock rule on the same prefix, with lifecycle deletion at 31 days, and incomplete multipart uploads aborted after 1 day | Responsible office and MTS (G-5, G-15) |
+| Key custodian | MTS operational custodian. Passphrase and recovery media held separately | Responsible office (G-1) |
+| Recovery environment | Operator workstation (PG16 binaries, rclone, GnuPG) | MTS (G-2) |
+| RPO / RTO | RPO ≤ 24 h plus upload lag. RTO measured by the isolated drill plus approved host and release recovery steps | Service owner (G-6) |
+| Storage jurisdiction | R2 bucket location/jurisdiction as configured by MTS, to be recorded and approved | Responsible office (G-16) |
 
-**Diagnostic method (script 10, `CAP` section). It does not assume Cape is the cause.**
+**Effect of the bucket lock.** Without the lock rule, the VPS read/write token could delete objects; the tooling never does so. With the lock, a compromised host cannot delete or overwrite recent copies.
 
-- **Limits.** It reports effective `cpu.max`, `cpu.weight`, `pids.max` and `memory.*` for the parent, the slice and each unit.
-- **Cumulative counters versus rates.** It labels cumulative counters `_cumulative`. Separately, over a sampled 30–180 s window, it reports:
-  - `/proc/stat` busy, steal and iowait
-  - PSI change
-  - per-level CPU percentage
-  - throttled periods and milliseconds
-  - the peak PIDs count, sampled every second
-- **Who is using the CPU.** It lists the top 12 cgroups by CPU, by name only, so a neighbour or Cape origin is visible.
-- **Other observations:**
-  - per-unit process and thread counts
-  - the state of nominated neighbour units
-  - PM2 aggregates (cgroup leaf, child count, threads, RSS, CPU) without arguments or environment
-  - host memory
-- **Decision key.** It emits `capacity_exercise_precondition` with explicit `BLOCKED_*` reasons.
+## Monitoring (`cape-vault-monitor`, script 24 revision 2; alert command, script 25)
 
-**Rules for changing limits.**
+### Checks, every 5 minutes
 
-- No limit is raised without measured evidence and explicit approval.
-- Script 31 refuses to start load when any of these hold:
-  - CPU avg60 ≥ 25 or avg10 ≥ 40
-  - steal ≥ 5%
-  - slice tasks > 75%
-  - MemAvailable < 1.5 GiB
-- Script 31 aborts and cleans up on any of these:
-  - new OOM, max or PIDs events
-  - PIDs at or above 90% of the limit
-  - sustained host CPU pressure or slice throttling
-  - neighbour drift, or neighbour latency more than 3× baseline p95 (and above 500 ms)
-  - a synthetic error rate above 5%
+| Area | What is checked |
+| --- | --- |
+| Units and workers | The four units; scanner, approval and reviewer worker freshness, and three consecutive failures |
+| Readiness | Loopback readiness |
+| Object storage | Space and inodes |
+| Backups | Backup freshness (26 h); R2 upload freshness (28 h); recorded backup, upload and verification failures; pairs not uploaded after 2 h; backup space |
+| Cape slice | New OOM, max and PIDs events; `memory.high` and CPU throttling of at least 50% between checks |
+| Host | Memory; CPU, memory and IO pressure (PSI) |
+| TLS | Certificate chain and expiry: warning under 21 days, critical under 14 |
+| Queues (hourly probe) | Scan queue age; exhausted scans or notifications; expired leases; scanner budget block; audit errors |
 
-The 24–48 h observation of the real units under real use remains required.
+The hourly queue probe works like this:
 
-## Monitoring (Workstreams D and E)
+- It runs one read-only aggregate query through a short-lived transient unit, using the existing root-only operator credential.
+- It never runs while a backup holds the lock.
+- No application service gains a credential.
 
-### Passive checks (batches A and B)
+### Alert delivery
 
-- **Script 10, `OPS` section.** Over seven days of `worker.cycle` journal events, it reports failure counts, the longest run of consecutive failures, gaps and exit codes. The last ten failures are classified into fixed categories (time, exit code and category only).
-- **Script 11.** It reports:
-  - scan queue state and oldest age, exhausted jobs, expired leases and seven-day failure categories
-  - `scanner_budget`, the source of Bouncer usage without any provider call
-  - notification pending, oldest, exhausted, retrying and delivered-after-retry counts, plus `last_error` categories
-  - audit error counts and document totals
-  - storage-inventory issue counts (run as the storage UID)
+- Alerts are deduplicated and repeat every 6 h. A RECOVERED message is sent when a check clears.
+- An undelivered alert is retried on the next run and makes the monitor exit with code 2.
+- Alerts go through `cape-vault-alert-mail`, which uses a **dedicated alerts-only Resend key** with sending access to the verified domain. That key is stored in `/etc/cape-vault/monitor/resend-alert-key` by `20 set-alert-key`, which reads it with hidden input.
+- The application's EmailService and its credentials are not reused, because doing so would broaden application credential access.
+- Alert text contains check names, states, host and time only. The recipient addresses are kept in a root-only configuration file.
 
-**Incident closure is never inferred from later success.** OPS-2026-12-10-01 stays open in the [maintenance register](v1-support-and-feedback.md).
+### Synthetic alert exercise
 
-### Active checks (batch E, separately approved)
+The approved `--synthetic-alert REF` exercise followed by `--acknowledge REF` (with a role) records the send time, the acknowledgement time and the latency.
 
-Batch E installs `cape-vault-monitor` (5-minute timer, disabled until approved). It checks:
+OPS-2026-12-10-01 stays open. Later successful cycles do not close it.
 
-- units and worker freshness
-- readiness
-- storage space and inodes
-- backup age and last run
-- new cgroup events
-- host memory
+## Capacity decision under the canonical policy
 
-Alerts are deduplicated, repeat every 6 h and send a RECOVERED message when they clear. A failure to deliver an alert exits non-zero. The approved synthetic alert and the role-bound acknowledgement provide the delivery and acknowledgement evidence.
+**Policy findings.**
 
-The Bouncer key stays only in the scanner. A live provider call or a quota exercise needs its own window.
+- The [C3 capacity package](phase-c3-host-capacity-c1b-execution-package.md) already supports *temporary retention* of the 512/640 MiB slice while evidence is collected.
+- Keeping that allocation permanently needs a written decision backed by a passing controlled observation.
+- [C2](phase-c2-production-acceptance-reconciliation.md) classifies L16/G03 measured capacity as *requires production verification*.
+- G05 lets the responsible service owner record **accepted residual risks** in the dated final GO/NO-GO, after the independent reviewer has checked them ("approved exceptions").
+- The [deployment record](v1-production-deployment-record.md) allows closure when "a permitted residual risk is accepted by the named authority in a signed record".
 
-## C1b route (Workstream E)
+**Interpretation.** A time-bound residual-risk acceptance for the controlled load exercise, pending the planned VPS upgrade, is permissible. It sits in the G05 record and needs the independent reviewer's concurrence. It must state:
 
-**The shortest legitimate route is Path P: an independent reviewer signs a residual-risk acceptance.**
+- that limits stay at 512/640 MiB and nothing else changes
+- the exposure scope (pilot users only)
+- the reassessment triggers:
+  - the upgrade being completed, after which script 31 runs
+  - any monitor CRITICAL on cgroup limits, OOM or memory pressure
+  - a fixed expiry date
+- the owner (service owner, with the host owner concurring)
 
-- **New evidence.** Script 10's `NS` section adds the names-only observation of the credential directory inside each unit's namespace that requirement 5 asks for. It reports counts and a value for `c1b_observation`:
-  - `PROJECTION_HIDES_SIBLINGS_MASK_NOT_EXERCISED`
-  - `SIBLINGS_PRESENT_MASKED_AND_DENIED_REVIEW_FOR_ATTRIBUTION`
-  - `STOP_SIBLING_VISIBLE_NOT_MASKED`
-- **What the reviewer inspects.** The reviewer reads that observation together with script 32's evidence index and the Case 004 primary evidence.
-- **No self-acceptance.** The script always prints `c1b_acceptance|NOT_CLAIMED_INDEPENDENT_REVIEW_REQUIRED`. Implementation self-review is not acceptance.
-- **Path S is not prepared.** It is needed only if the reviewer rejects Path P.
+**What the acceptance cannot waive.**
 
-## Activation and rollback (Workstream F)
+- The passive 24–48 h real-unit observation, which can be done now.
+- Monitoring of pressure, OOM, PIDs and neighbour health.
+- The stop conditions.
 
-The sequence is unchanged from C3 steps 5–7: script 02 under signed attestations, then 04 with the approved HTTPS origin, then 09 only under a separate rollback approval.
+Script 31 continues to refuse load while CPU pressure is unsafe. No unsafe exercise is run, and the upgrade is not a prerequisite for backup, monitoring or release-preparation work.
 
-Before activation, batch C must have produced a verified off-host backup no older than the window start, and its restore drill must have passed.
+## Batches and approval boundaries
 
-### Minimum device and accessibility checklist
+| Batch | Steps | Status |
+| --- | --- | --- |
+| A, B | 01, 10, 11 | **Passed** (operator-reported). Values above. |
+| C1 install | `20 install-backup` (uploads disabled) → `cape-vault-backup --r2-synthetic-check` → workstation `40 r2-synthetic-verify` | **GO on the backup-installation approval.** Synthetic data only; no production data leaves the host |
+| C2 first real backup | `20 install-backup` re-run with `CAPE_R2_UPLOAD_APPROVAL_REF` → `cape-vault-backup --approved-manual` → workstation `40 fetch-verify` → `40 restore-drill` (PG16) → `20 enable-backup-timer` | **NO-GO** until G-1, G-2, G-5, G-15 and G-16 are approved and the quiesce window is agreed |
+| E monitoring | `20 set-alert-key` → `20 install-monitor` (24, 25) → `24 --synthetic-alert` → `24 --acknowledge` → `20 enable-monitor-timer` | **GO on the monitoring approval** once the alert sender, recipients and dedicated key exist (G-7) |
+| D capacity | 31 after the upgrade; time-bound residual-risk acceptance in G05 until then | **Deferred** |
+| F release | 02 → 04 → (09 only under a separate approval) | **NO-GO** until gates L01–L16 and G01–G05 are signed |
 
-Use disposable accounts and synthetic PDFs. Record the device, browser and assistive-technology versions.
+## Script digests (`.local/production-verification/final/`)
 
-1. Sign-in and sign-out on a physical iOS Safari device and a physical Android Chrome device. Local data must be cleared after sign-out.
-2. A clergy upload of a PDF up to 4 MiB, plus rejection of an oversized file, with an accessible error message.
-3. Reviewer assignment, then **Accept Submission** with notes both below and above any length limit. Record UX-2026-12-10-01 behaviour with VoiceOver and TalkBack.
-4. An authenticated PDF download through the private streaming service. Anonymous and expired-session access must be denied.
-5. Keyboard-only and 200% zoom pass on desktop for the submission, review and repository pages.
+Validation:
 
-## Governance decisions required (consolidated)
+- All scripts pass `bash -n` and ShellCheck 0.8.0 at `-S style`.
+- All 38 embedded Python programs compile.
+- The three embedded Bash wrappers pass `bash -n`.
+- The SQL in 11, 21 and 24 ran against a disposable migrated database.
+- No script contains a secret literal.
+
+| Script | SHA-256 | Where it runs |
+| --- | --- | --- |
+| `01-readonly-predeployment.sh` | `c9f5e02ddf78a2f2854f00d65beab7eaa522c3e09812e26e689fcb76008d41cc` | VPS (passed) |
+| `02-controlled-release-activation.sh` | `45aca5eb1571d5111a5ada9fc7e1675ca7757a8211bb95de46be00839bebd689` | VPS, release window |
+| `04-readonly-postdeployment-acceptance.sh` | `9796f8294bf317d0c328bda92ce090333157667d4feccc669eea134837a63bd3` | VPS |
+| `08-local-node-provenance.sh` | `7e60db70120931fb36adcdd5f067cba33e240dcb23754ddaaa41e30427b204e1` | Workstation |
+| `09-controlled-rollback.sh` | `12ac010ad0154f6f55124a7a321ee3538789d2cb9244b6bc7756180ca85f4d19` | VPS, only under a separate approval |
+| `10-readonly-consolidated-diagnostic.sh` | `aa892a54425d59141d0b61fec07c8d9d37d793a7c5fc3c0996517bccd2769c11` | VPS (passed) |
+| `11-guarded-readonly-operations-report.sh` | `5fbf3402d283b550b3cef21d19d98298682a3a3cc2d22c013bf19b10617678bc` | VPS (stores the approval reference) |
+| `20-controlled-operations-install.sh` | `6af5bdec1794c762f3b1fa9590eb9aed8ae49512601ef479cadfd4e4f1c7f245` | VPS |
+| `21-cape-vault-backup.sh` (pinned in 20) | `ffec6d2abe6ec5b9251b1698f7fac95720f0189ca7e705256b0b89f93cf05ee9` | VPS |
+| `24-cape-vault-monitor.sh` (pinned in 20) | `92ae492d67a628a9282288d2c26dd7e9d26d33fdd543841c7b5c15b361c3fe21` | VPS |
+| `25-cape-vault-alert-mail.sh` (pinned in 20) | `a13f85b6eb971ea00b8afe431fcf7e1c2c25c5c3296c17bf54d439ec6f5c7aff` | VPS |
+| `31-controlled-capacity-observer.sh` | `e54231cd768a024c11d6f535d6af004523a0350a63f2bc710d54d963566e07eb` | VPS, after the upgrade |
+| `32-readonly-c1b-evidence-index.sh` | `694e8f6d6b171b6d5703d422350a7fe00b77a5b06731e7c34412eea8f4d3512d` | VPS |
+| `40-offhost-backup-custody.sh` | `5d2be2f020baae1f3d76fa319e7d757ea0e9bd84dc43a56f558d6a89b91902d9` | Workstation only |
+| `41-local-recovery-custody.sh` | `038deb70e5106f140970c113c6f83a5230c0b08779d2f41e6b8cedfe99cfbb79` | Workstation only |
+
+### Local test evidence
+
+All of these ran against disposable data only.
+
+**rclone stand-in.** Running a downloaded rclone binary locally was not permitted. The R2 paths were therefore exercised against a stand-in that implements the five rclone subcommands the scripts use on a local directory. Real rclone and R2 behaviour is first proven by the production synthetic check and the workstation `r2-synthetic-verify`, both before any production data is uploaded.
+
+**Backup runner (21).**
+
+- Synthetic write and read-back passed.
+- An idempotent retry was accepted and a different-content overwrite was refused.
+- The delete probe gave both outcomes: refused when a lock was emulated, permitted when it was not.
+- Two backup pairs were uploaded and read back in full.
+- An injected receipt-upload failure recorded `upload-pending r2_upload_receipt`, and the retry then succeeded.
+- These were refused: a remote object with different content, a locally corrupted ciphertext, a secret key on the host, an unknown configuration key, and a group-readable rclone configuration.
+- Retention removed two verified pairs older than 7 days and kept the newest.
+- With uploads unapproved, the run reported `ENCRYPTED_PAIR_LOCAL_ONLY_R2_UPLOAD_NOT_APPROVED`.
+
+**Workstation script (40).**
+
+- fetch-verify verified five pairs, and a re-run fetched nothing new.
+- A tampered remote pair was quarantined, and a receipt without its ciphertext stopped the run.
+- The synthetic round-trip passed with a read-only token. A read/write token produced `PERMITTED_STOP_NOT_READ_ONLY`.
+- The restore drill from an R2-fetched pair passed on the PG17 test override:
+  - 35 of 35 row counts matched
+  - 30 RLS tables
+  - deleting an audit row was rejected with SQLSTATE `55000`
+  - all objects reconciled
+  - the plaintext was destroyed
+
+  The result was `LOCAL_TEST_ONLY_PG17_NOT_ACCEPTANCE_EVIDENCE`.
+
+**Custody helper (41).** Run with a test passphrase wrapper.
+
+- It created the `cEC`/`e` key layout.
+- It refused to create a second key.
+- It refused recovery media located inside the custody root.
+- It wrote the recovery copy as files readable only by their owner and proved the copy imports.
+- The generated public key passed script 20's gate.
+- The full synthetic round-trip worked with this key.
+
+**Installer (20), sandboxed.**
+
+- `install-backup` created the keyring and reused it on a re-run with the same fingerprint.
+- It refused secret-key material.
+- The timer setting was `02:00:00 Africa/Johannesburg`.
+- `enable-backup-timer` was blocked until a backup and an upload had been recorded.
+- The alert key was required, a non-interactive key entry was refused, and invalid sender or recipient values were refused.
+
+**Monitor (24) and alert command (25).**
+
+- Queue, backup-failure, throttling and pressure thresholds triggered as designed.
+- A failed delivery exited with code 2 and was resent on the next run.
+- The synthetic alert and acknowledgement were recorded with their latency.
+- Script 25 behaved correctly against a local stand-in for the provider API:
+  - a normal request was accepted
+  - after a 503 it retried with the same Idempotency-Key
+  - after a 422 it did not retry
+  - malformed input and a group-readable key were refused
+
+## Release, C1b and human obligations
+
+These are unchanged from revision 1:
+
+- **C1b.** Accepting Path P needs an independent security reviewer who inspects:
+  - the names-only credential observation in script 10
+  - the script 32 index
+  - the Case 004 evidence
+
+  Path S is prepared only if Path P is rejected.
+- **Human checklist.** The minimal device and accessibility checklist:
+  1. sign-in/out on physical iOS Safari and Android Chrome
+  2. PDF upload up to 4 MiB, and the oversize error
+  3. **Accept Submission** with VoiceOver and TalkBack, including UX-2026-12-10-01 behaviour
+  4. authenticated download, and denial without a session
+  5. keyboard-only use and 200% zoom
+- **Activation and rollback.** Script 02 under signed attestations (`CAPE_BACKUP_ACCEPTED` and `CAPE_RESTORE_ACCEPTED` now refer to the R2-verified backup and the workstation PG16 drill), then 04, then 09 only under a separate rollback approval.
+
+## Governance decisions required
 
 | # | Decision | Owner | Blocks |
 | --- | --- | --- | --- |
-| G-1 | Backup custodian, OpenPGP key generation off the VPS, recovery-copy custody and separation | Responsible office | C |
-| G-2 | Off-host machine, its location and jurisdiction, access holders, encryption at rest | Responsible office and infrastructure | C |
-| G-3 | Scratch-encryption policy on the VPS (attested encrypted volume, or accepted host-disk risk) | Infrastructure | C |
-| G-4 | Quiesce window and `OnCalendar` schedule | Service owner | C |
-| G-5 | Retention schedule for backup copies, holds and disposal authority | Information Officer or delegated office | C, F |
-| G-6 | Adoption of RPO and RTO | Service owner | C, F |
-| G-7 | Alert command and route, on-call primary and deputy, escalation | Operations | E, F |
-| G-8 | Neighbour units, probe URLs, PM2 owner observer, stop owner | Host owner | D |
-| G-9 | Capacity tier decision covering all four services (keep 512/640 MiB or a measured change) | Service owner and host owner | D, F |
+| G-1 | Recovery-key custodian (MTS proposed), passphrase holder, recovery-media holder and location, separation of the three | Responsible office | C2 |
+| G-2 | Recovery workstation: identity, disk encryption, holders | MTS | C2 |
+| G-3 | VPS scratch policy (`ENCRYPTED_VOLUME_ATTESTED` or `HOST_DISK_RISK_ACCEPTED`) | Infrastructure | C1 |
+| G-4 | Nightly 02:00 SAST quiesce of the four Cape units (brief Cape outage) and the manual-backup window | Service owner | C2 |
+| G-5 | Retention: 7 days local and 30 days R2; holds and disposal authority | Information Officer or delegated office | C2, F |
+| G-6 | RPO (≤ 24 h plus upload lag) and RTO (measured) adoption | Service owner | F |
+| G-7 | Alert sender on the verified domain, recipients (on-call primary and deputy), dedicated alerts-only Resend key, route name, escalation | Operations | E |
+| G-8 | Neighbour units, probe URLs, PM2 owner observer, stop owner (for script 31 after the upgrade) | Host owner | D |
+| G-9 | Time-bound capacity residual-risk acceptance pending the upgrade (above) | Service owner, host owner; independent reviewer | F |
 | G-10 | Independent C1b Path P reviewer and signed residual-risk acceptance | Independent reviewer | F |
-| G-11 | Written privacy, processing, retention and rights decisions, and the notice and acknowledgement decision | Responsible office | F |
+| G-11 | Written privacy, processing, retention and rights decisions; notice and acknowledgement | Responsible office | F |
 | G-12 | Restricted investigation of historic confidential provider IDs | Responsible office | Confidential use (stays disabled) |
-| G-13 | Provider windows: Bouncer usage call at activation, Resend message classes | Service owner and providers | F |
+| G-13 | Provider windows: Bouncer usage call at activation; Resend message classes | Service owner | F |
 | G-14 | Final exposure, rollback authority and real-clergy launch | Named approvers | F |
+| G-15 | R2 bucket controls: lifecycle 30/31 days, bucket lock, multipart abort, read-only workstation token, confirmation that the VPS token is bucket-scoped | MTS and responsible office | C2 |
+| G-16 | R2 storage location/jurisdiction and Cloudflare as processor for encrypted backups (subprocessor terms, transfer safeguards) | Responsible office | C2 |
+| G-17 | Hourly read-only queue probe using the operator credential (`QUEUE_PROBE=YES`) | Service owner | E |
 
 ## Stop conditions
 
-Stop the batch and preserve its output on any of the following:
+Stop and preserve the output on any of the following:
 
 - any `FAIL`, `STOP_*` or `BLOCKED_*` value
-- a digest mismatch
-- an identity or namespace discrepancy
-- a sibling credential that is visible but not masked
-- a ledger or marker mismatch
-- a ciphertext that is not bound to the custodian subkey
-- a secret key found on the VPS
+- `PERMITTED_STOP_NOT_READ_ONLY`
+- a secret key on the VPS
+- a recipient mismatch
+- an R2 read-back mismatch
+- a quarantined pair
 - a restore verification failure
-- a capacity abort
 - an alert delivery failure
+- a capacity abort
 - a missing approval
 
-Do not relax a mount, grant, limit, scan gate or confidential control to clear a stop.
+Do not relax a mount, grant, limit, scan gate, credential scope or confidential control to clear a stop.

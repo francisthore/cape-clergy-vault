@@ -47,7 +47,14 @@ The [C4 final execution package](phase-c4-final-execution-package.md) consolidat
 
 - **Predeployment failure.** The production predeployment failure (`namespace init unavailable`) was a verification-script defect. Revision 1 expected every unit to run as the storage identity. Approval and reviewer correctly run under their own identities. Revision 2 checks each unit's identity and adds negative status-path checks. No isolation defect was found.
 - **Candidate.** The candidate is unchanged and has not been rebuilt.
-- **Batch status.** Read-only batch A is GO. Backup, capacity, monitoring and release batches remain NO-GO until the listed custody, governance and independent-review inputs exist.
+- **Batch status (operator-reported, revision 2).**
+  - Batch A passed: namespace identities, credential isolation, status-directory restrictions and archive integrity.
+  - Batch B passed (evidence `/root/cape-final-evidence/20261210T172158Z-11`): maintenance audit exit 0, PG16, 41 migrations, 30 RLS tables, empty scan and notification queues, an unblocked scanner budget, three available documents, zero storage findings and zero active confidential decisions.
+  - A Batch B approval reference was present, but its value was not stored. It must come from the operator's own record.
+- **Off-site backups.** MTS selected Cloudflare R2 (`cape-vault-backups`). The R2 backup, workstation recovery and monitoring batches are prepared.
+  - No production data has been uploaded.
+  - Uploads stay disabled until custody, retention and storage-jurisdiction approvals are recorded.
+- **Capacity.** The controlled exercise is deferred until the planned VPS upgrade, under a time-bound residual-risk acceptance that the canonical G05 mechanism permits. Limits stay at 512/640 MiB.
 
 ## Open closure obligations
 
