@@ -1,5 +1,7 @@
 # Proposed supervision, health and monitoring
 
+**Production update, 10 December 2026:** The operator reports all four services active. Two reviewer-worker cycles failed intermittently and later cycles recovered; investigation remains open in the [maintenance register](v1-support-and-feedback.md). The design and pre-deployment status statements below describe their original assessment period. See the [production deployment record](v1-production-deployment-record.md) for current evidence limits.
+
 For the current four-service V1 release, use the [production readiness assessment](v1-production-readiness.md)
 and [deployment runbook](v1-deployment-runbook.md). The V1 maximum is 4 MiB per PDF.
 Confidential transfers require a documented decision recorded under migration 0040.

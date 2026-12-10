@@ -256,7 +256,7 @@ serve as a single-person approval shortcut. Read [maintenance](pilot-security-ma
 and the [approval pack](diocese-pilot-approval-pack.md). No confidential external-PDF
 processing is enabled by this change.
 
-The V1 production release includes only the dedicated `production-reviewer-invite.ts`
+The separately retained V1 administrative operator release includes only the dedicated `production-reviewer-invite.ts`
 invitation action, not this section's broader local development CLI. The command uses
 the guarded production operator connection, current migration ledger, exact registered
 ID, eligible clergy checks, TTY confirmation and the seven-argument

@@ -1,6 +1,6 @@
 # Cape Clergy Vault V1 production readiness
 
-**Release status, 23 November 2026 — hold real-clergy launch.** The target is a fully operational clergy service for approximately five daily users. The software has a local release candidate. Host isolation, peak capacity, live provider performance and responsible-party decisions still need evidence. No host change follows from the stakeholder decision to proceed.
+**Production reconciliation, 10 December 2026:** The operator reports a running V1 release and a successful production reviewer invitation, review and submission acceptance journey. The [production deployment record](v1-production-deployment-record.md) identifies both releases, the incident correction and outstanding evidence. Formal deployment closure remains **NO-GO** on the evidence supplied; the 23 November planning and capacity figures below remain historical proposals until accepted host measurements and decisions are recorded.
 
 ## Application boundary
 

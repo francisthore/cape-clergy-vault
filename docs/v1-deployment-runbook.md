@@ -1,6 +1,6 @@
 # V1 deployment and recovery runbook
 
-**Current host status (26 November 2026):** Phase 5A host acceptance is incomplete and deployment stays blocked; see the [evidence register](phase-5a-evidence-register.md). Historical: revision 3 G1 stopped at offline verification on the noexec `/run` mount (23 November); revision 4 moved three executables to `/opt/cape-probe-exec`. Keep the G0 evidence and peak-capacity requirement. Later probe gates and deployment each require separate approval. [Phase 5A host acceptance](phase-5a-host-acceptance-tests.md)
+**Production update (10 December 2026):** The operator reports a running V1 application and a successful reviewer invitation/review workflow. The application remains on `/srv/cape-vault/releases/v1-5edb508e-b3353bb1`; the dedicated invitation operator is retained in `/srv/cape-vault/releases/v1-64075efd-invite`. See the [production deployment record](v1-production-deployment-record.md) for the evidence boundary and open launch gates. The release sequence below is a procedure for future authorised changes, not a record that every historical acceptance step passed. The 26 November Phase 5A status is preserved in the [evidence register](phase-5a-evidence-register.md).
 
 ## Release sequence
 
@@ -34,6 +34,7 @@
    systemd-run --unit=cape-vault-operator --collect --wait --pty \
      --property=WorkingDirectory=/srv/cape-vault/current \
      --property=LoadCredential=database-password:/etc/cape-vault/secrets/operator/database-password \
+     --property=BindReadOnlyPaths=/run/postgresql:/run/cape-vault/postgresql:rbind \
      --property=NoNewPrivileges=yes --property=ProtectSystem=strict \
      --property=ProtectHome=yes --property=PrivateTmp=yes \
      --property=RestrictAddressFamilies=AF_UNIX \
@@ -48,20 +49,21 @@
 
 7. In an approved **synthetic** provider window, restrict ingress, use only the approved provider account, recipients and synthetic queue, and configure the app's exact origin. Independently verify the domain and sender in Resend. Use the guarded settings operator's `authorize-domain DOMAIN` and confirm the exact sender against the decision. Dynamic DB `transactional_enabled` and `notifications_enabled`, `EMAIL_PROVIDER=resend`, `EMAIL_DOMAIN_VERIFIED=true` and the three mail credential drop-ins must agree. Once the four services are running privately in step 9, complete registration/verification first. Where authorised, use the guarded `scripts/db/administration-operator.ts bootstrap EXACT_ID CAPABILITIES DELEGATIONS` interactively for an independently verified registered identity. Follow the [administration runbook](teft-administration.md) for explicit capability lists, independent reviewer invitation, mailbox proof and coordinator assignment. Use the existing settings manager UI for subsequent sender changes. The initial proposed sender must have its own approval before a verification email is attempted.
 
-   For the existing TEFT administrator, use the dedicated production invitation operator only after a different delegated access manager or separately authorized emergency operator has recorded independent exact-identity authorization and the registered mailbox, approval and clergy role have been checked. First verify the checksum-approved release, its internal `MANIFEST.sha256`, current migration check, the reviewed decision record and the pinned Node path. The operator credential source must contain the **same** protected Better Auth secret used by the web and reviewer worker, under separate operator-only custody. This invocation uses the approved Unix socket; use the separately reviewed TLS transport restriction on a TLS deployment. The command displays the exact registered mailbox and requires `INVITE xTQryftK8y4CiJV1hpGw5J2KyHfa7nJZ` at the TTY. It prints only the invitation reference, never the proof.
+   For the existing TEFT administrator, use the dedicated production invitation operator only after a different delegated access manager or separately authorized emergency operator has recorded independent exact-identity authorization and the registered mailbox, approval and clergy role have been checked. First verify the checksum-approved administrative release, its internal `MANIFEST.sha256`, current migration check, the reviewed decision record and the pinned Node path. The operator credential source must contain the **same** protected Better Auth secret used by the web and reviewer worker, under separate operator-only custody. Run from the verified administrative release, since the retained application release at `current` does not contain this script. This invocation uses the approved Unix socket and its explicit read-only bind mapping; use the separately reviewed TLS transport restriction on a TLS deployment. The command displays the exact registered mailbox and requires `INVITE EXACT_ID` at the TTY. It prints only the invitation reference, never the proof. Replace `EXACT_ID` with the independently verified registered user ID; do not use an email address or infer authority from it.
 
    ```sh
    systemd-run --unit=cape-vault-operator --collect --wait --pty \
-     --property=WorkingDirectory=/srv/cape-vault/current \
+     --property=WorkingDirectory=/srv/cape-vault/releases/v1-64075efd-invite \
      --property=LoadCredential=database-password:/etc/cape-vault/secrets/operator/database-password \
      --property=LoadCredential=auth-secret:/etc/cape-vault/secrets/operator/auth-secret \
+     --property=BindReadOnlyPaths=/run/postgresql:/run/cape-vault/postgresql:rbind \
      --property=NoNewPrivileges=yes --property=ProtectSystem=strict \
      --property=ProtectHome=yes --property=PrivateTmp=yes \
      --property=PrivateDevices=yes --property=RestrictSUIDSGID=yes \
      --property=RestrictAddressFamilies=AF_UNIX --property=UMask=0077 \
      --setenv=CAPE_DATABASE_MODE=production \
      --setenv=CAPE_DATABASE_PASSWORD_FILE=/run/credentials/cape-vault-operator.service/database-password \
-     "$CAPE_PINNED_NODE" scripts/db/production-reviewer-invite.ts invite xTQryftK8y4CiJV1hpGw5J2KyHfa7nJZ
+     "$CAPE_PINNED_NODE" scripts/db/production-reviewer-invite.ts invite EXACT_ID
    ```
 
    After the committed invitation, the already approved reviewer notification worker and mail settings must deliver it while the one-hour proof remains valid. Verify delivery using restricted queue evidence and the intended mailbox; the recipient must authenticate and explicitly accept through the invitation link. Confirm the reviewer grant and invitation acceptance in audit evidence before arranging any exact-revision assignment. A pending or expired invitation gives no reviewer access; repeat issuance needs a separately reviewed decision and no active pending invitation.

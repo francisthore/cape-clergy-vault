@@ -1,5 +1,7 @@
 # Release readiness — Phase 4.3.1
 
+**Historical local assessment.** The operator-reported 10 December 2026 production state and the formal closure decision are in the [production deployment record](v1-production-deployment-record.md). The earlier NO-GO findings below are not silently marked complete by the reported reviewer journey.
+
 For the current four-service V1 release, use the [production readiness assessment](v1-production-readiness.md)
 and [deployment runbook](v1-deployment-runbook.md). The V1 maximum is 4 MiB per PDF.
 Confidential transfers require a documented decision recorded under migration 0040.

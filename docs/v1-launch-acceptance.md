@@ -1,6 +1,6 @@
 # V1 launch acceptance
 
-**Decision as of 23 November 2026: hold launch.** The results below were obtained with disposable accounts, locally generated PDFs, captured email and mocked scanner responses. The live-window and host columns remain open. Keep the signed working copy in the diocesan release record.
+**Production addendum, 10 December 2026:** The operator reports a running four-service application, successful reviewer invitation delivery and mailbox acceptance, authenticated reviewer assignment/review, submission acceptance and relevant inbox notifications. See the [production deployment record](v1-production-deployment-record.md) for the exact evidence boundary, release register and formal **NO-GO** closure decision. The table below is the 23 November local/disposable test record. Its target/provider acceptance column was unexecuted at that time; the later reported reviewer journey supplies partial production evidence only and does not certify every row. Keep the signed working copy and independently verifiable references in the diocesan release record.
 
 ## Candidate and reproducible evidence
 
@@ -20,7 +20,7 @@ The harness writes aggregate reports under `.local/phase42-results/` and `.local
 
 ## Workflow matrix
 
-Every target-host or external result in the last column is **not run**. For each executed row, record release and migration hashes, UTC or SAST time, environment, operator, observed result and safe evidence reference. Record failure, blocker or skip explicitly. Name the approver, corrective action and retest result before closing a failure.
+At the time of this 23 November matrix, every target-host or external result in the last column was **not run**. The 10 December reviewer-flow report is recorded separately above and does not retroactively change the test results. For each executed row, record release and migration hashes, UTC or SAST time, environment, operator, observed result and safe evidence reference. Record failure, blocker or skip explicitly. Name the approver, corrective action and retest result before closing a failure.
 
 | Area | Actual local evidence | Target or provider acceptance still required |
 | --- | --- | --- |

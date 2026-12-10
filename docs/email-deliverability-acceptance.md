@@ -1,7 +1,9 @@
 # Transactional email acceptance
 
-Live deliverability: **Not tested / blocked on exact recipient and sending-operation
-authorization**. No real Resend request, DNS change or account-setting change occurred.
+**10 December 2026 addendum:** The operator reports that a production reviewer invitation and related workflow notifications reached the intended inboxes. This is partial live delivery evidence; provider receipts, message headers, all required classes and authorization records have not been supplied to this repository. The procedure and older status below describe the earlier capture-only acceptance state. See the [production deployment record](v1-production-deployment-record.md).
+
+Earlier live deliverability status: **Not tested / blocked on exact recipient and sending-operation
+authorization**. At that time, no real Resend request, DNS change or account-setting change occurred.
 The owner reports `notifications.ctdiocese.org.za` verified; that is reported evidence,
 not independent provider/DNS validation. Proposed sender:
 `Cape Clergy Vault <notifications@notifications.ctdiocese.org.za>`.

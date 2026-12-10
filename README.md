@@ -4,7 +4,8 @@ A theological repository for clergy of the Anglican Diocese of Cape Town, with
 private submissions, review and TEFT conversations. Michael conceptualised and
 originally developed the application with [Lovable](https://lovable.dev). This fork
 preserves those origins while independently reengineering the application for
-self-hosted operation. This is pre-launch software, not a production migration.
+self-hosted operation. A V1 production deployment and reviewer workflow were
+operator-reported on 10 December 2026; formal deployment closure remains open.
 
 The [original editor](https://lovable.dev/projects/219ef20a-7e74-4f29-8092-503e10671dab)
 and [historical preview](https://cape-clergy-vault.lovable.app) are attribution
@@ -15,10 +16,12 @@ references, not dependencies of the new authentication flow.
 V1 covers clergy registration, approval, theological review, private PDF screening,
 notifications and the accepted-resource repository. Each PDF may be up to 4 MiB.
 Migration 0040 leaves confidential processing closed until a guarded operator
-records a diocesan decision. Acceptance uses synthetic content. The release
-requires web, scanner and both notification services on the measured target host.
+records a diocesan decision. The earlier local acceptance used synthetic content;
+the production reviewer journey is separately recorded. The release requires web,
+scanner and both notification services on the measured target host.
 
-See [V1 readiness](docs/v1-production-readiness.md), [deployment](docs/v1-deployment-runbook.md),
+See the [production deployment record](docs/v1-production-deployment-record.md),
+[V1 readiness](docs/v1-production-readiness.md), [deployment runbook](docs/v1-deployment-runbook.md),
 [launch acceptance](docs/v1-launch-acceptance.md) and [support](docs/v1-support-and-feedback.md).
 
 Better Auth **1.7.16**, TanStack Start, PostgreSQL and Drizzle provide registration,
