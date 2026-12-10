@@ -1,6 +1,8 @@
 # Diocese privacy and operational approval register
 
-Prepared 6 November 2026. **All decisions below are pending.** No approver name,
+Prepared 6 November 2026. **10 December 2026 reconciliation:** the production operator confirms that Revd Chesnay and Michel approved the deployment. This is **operator-confirmed general diocesan deployment approval**; the operator supplied no approval date, signed instrument, meeting record, scope of any specific privacy or provider decision, or evidence reference. The individual decisions below remain open wherever their stated written or scoped evidence has not been supplied. MTS owns technical, security, infrastructure and operational acceptance. See the [Phase C2 reconciliation](phase-c2-production-acceptance-reconciliation.md).
+
+The original register recorded the following state on 6 November. No approver name,
 legal wording, approval date or evidence is invented. Responsible offices are proposed
 routing destinations; the Diocese must designate the accountable person/deputy.
 Technical controls and automated tests do not establish POPIA or WCAG compliance.

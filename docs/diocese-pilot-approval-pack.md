@@ -116,7 +116,7 @@ recovery authority. No legal notification deadline or approval is invented here.
 
 ## Decision register
 
-Every row is **OPEN — no approval evidence supplied**. Record an actual reference,
+**10 December 2026 reconciliation:** the operator confirms Revd Chesnay and Michel approved the deployment generally. This does not supply the separately scoped evidence required by the rows below; see the [Phase C2 record](phase-c2-production-acceptance-reconciliation.md). Every specific row remains **OPEN — no row-specific approval evidence supplied**. Record an actual reference,
 approving office, date, scope and review date when a decision is made.
 
 | Decision required                                   | Recommendation                                                                                                 | Approving office or role                                   | Evidence needed                                                                            | Status | If not approved                                  |
