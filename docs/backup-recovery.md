@@ -11,6 +11,8 @@ The [V1 deployment runbook](v1-deployment-runbook.md) gives the quiesced PG16 ba
 
 RPO, RTO, retention and key custody still await organisational adoption.
 
+**Interim key custody (10 December 2026):** the recovery copy of the existing OpenPGP key is held as a passphrase-protected 1Password Document item in the operator's Employee vault. It is verified by isolated decryption of a synthetic R2 object. This creates a recorded residual risk: dependency on an employer-managed account. Permanent independent MTS custody is still required before production backup acceptance. See [interim recovery-key custody](phase-c4-final-execution-package.md#interim-recovery-key-custody-1password-document-item).
+
 
 No live backup, destructive rotation or existing-database restore is authorized.
 The Phase 4 drill uses **two new disposable Unix-socket PostgreSQL clusters** in a

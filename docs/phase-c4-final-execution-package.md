@@ -1,6 +1,6 @@
 # Phase C4 final production execution package
 
-**Revision 2, 10 December 2026.** This revision makes Cloudflare R2 the off-site backup store.
+**Revision 3, 10 December 2026.** Revision 2 made Cloudflare R2 the off-site backup store. Revision 3 adds [interim custody of the recovery key in 1Password](#interim-recovery-key-custody-1password-document-item) and records the residual risk that custody creates.
 
 Status at a glance:
 
@@ -90,6 +90,7 @@ The operator workstation holds the recovery key and a **separate read-only R2 to
 
 - **`41 create-key`** creates an `ed25519` certify-only primary key with a `cv25519` encryption subkey (2-year expiry). The passphrase is entered through pinentry, and only the public key is exported for the VPS.
 - **`41 export-recovery-copy`** writes the passphrase-protected secret key, revocation certificate and public key to separately held encrypted media, then proves the copy imports.
+- **`41 export-1password-document`** and **`41 confirm-1password-document`** provide the interim alternative: a passphrase-protected export of the existing key, stored by hand as a 1Password Document item and verified by decrypting the synthetic R2 object in an isolated keyring. See [below](#interim-recovery-key-custody-1password-document-item).
 - **`40 r2-synthetic-verify`** decrypts the VPS's synthetic object with the custodian key and confirms that the workstation token cannot write.
 - **`40 fetch-verify`** downloads only new pairs, verifies them against their receipts, and quarantines any mismatch or incomplete pair.
 - **`40 restore-drill`** restores one verified pair into a new socket-only PG16 cluster in encrypted scratch space. It then verifies:
@@ -108,12 +109,110 @@ The recovery private key never exists on the VPS.
 | Schedule | Daily 02:00 `Africa/Johannesburg`. The four Cape units are briefly stopped each night; neighbours are unaffected | Service owner (G-4) |
 | Local encrypted copies | 7 days, kept only after R2 verification | Responsible office (G-5) |
 | R2 retention | 30 days via an R2 lifecycle rule on `cape-vault/v1/`. Recommended: a 30-day bucket-lock rule on the same prefix, with lifecycle deletion at 31 days, and incomplete multipart uploads aborted after 1 day | Responsible office and MTS (G-5, G-15) |
-| Key custodian | MTS operational custodian. Passphrase and recovery media held separately | Responsible office (G-1) |
+| Key custodian | MTS operational custodian. Passphrase and recovery copy held separately. **Interim:** recovery copy in the operator's 1Password Employee vault (residual risk below) | Responsible office (G-1, G-18) |
 | Recovery environment | Operator workstation (PG16 binaries, rclone, GnuPG) | MTS (G-2) |
 | RPO / RTO | RPO ≤ 24 h plus upload lag. RTO measured by the isolated drill plus approved host and release recovery steps | Service owner (G-6) |
 | Storage jurisdiction | R2 bucket location/jurisdiction as configured by MTS, to be recorded and approved | Responsible office (G-16) |
 
 **Effect of the bucket lock.** Without the lock rule, the VPS read/write token could delete objects; the tooling never does so. With the lock, a compromised host cannot delete or overwrite recent copies.
+
+### Interim recovery-key custody (1Password Document item)
+
+**Operator decision, 10 December 2026.** Until permanent custody is arranged, the recovery copy of the existing OpenPGP recovery key is held as a 1Password **Document** item in the operator's existing **Employee** vault.
+
+- No dedicated vault is created and no physical recovery media is used for now.
+- The key is not regenerated. The VPS keeps encrypting to the same public key.
+- The operator attaches the file by hand. No script reads from or writes to 1Password, and no 1Password CLI or API is used.
+
+**What the export is.** `41 export-1password-document` exports the pinned key (primary and encryption subkey) in armoured OpenPGP form.
+
+- It is protected by the key's own recovery passphrase.
+- GnuPG 2.2 protects every secret packet with AES-128 under an iterated and salted S2K. The script requires every secret packet to be protected this way, with an iteration count of at least 1,000,000, and prints the parameters it found. The reference workstation used the maximum count, 65,011,712.
+- A key without a passphrase, or a partial (stub) export, is refused.
+- The strength of the copy therefore rests on the passphrase. It must be a long, randomly generated passphrase.
+
+**Passphrase separation.** The passphrase must not be stored in the same 1Password account: not in the Document item, its notes, another item or another vault of that account. `confirm-1password-document` will not run without the attestation `CAPE_PASSPHRASE_OUTSIDE_1PASSWORD_ACCOUNT=YES`. The passphrase's location is recorded under G-1.
+
+#### Verification design
+
+Both modes import the export into a **new, temporary GnuPG home** and decrypt the existing synthetic R2 object `synthetic-20261210T210129Z-d3ff46c5`. The object is fetched with the read-only workstation token, and nothing is written to R2. Before decrypting, the script checks the object against its receipt: size and SHA-256, synthetic ID, and that the recipient fingerprint matches the pinned key.
+
+Verification cannot fall back to the custodian keyring or `~/.gnupg`:
+
+- The temporary home is created with `mktemp` inside the custody root, outside the custodian `gnupg` directory and outside `~/.gnupg`. The script checks this.
+- Every GnuPG call names it with an explicit `--homedir`, with `GNUPGHOME` removed and `--no-options`.
+- Its agent socket must differ from those of the custodian keyring and the default home.
+- **Negative control:** before the import, the temporary home must hold no secret key, and a decryption attempt must fail with GnuPG's `NO_SECKEY` status. A test copy of the script that pointed the "isolated" home at the custodian keyring, or at the default home, was stopped at this check.
+- After the import, the temporary keyring must hold exactly one secret key, with the pinned fingerprint and a usable encryption subkey.
+- The passphrase is entered fresh in pinentry for the temporary agent, so the run also proves that the passphrase is known.
+- GnuPG's status output must report `DECRYPTION_OKAY` with the pinned key as the decryption key. The plaintext SHA-256 must match the receipt.
+- The temporary agent is stopped, and the temporary home and plaintext are deleted after the check, or on any failure.
+
+#### Procedure (workstation only)
+
+Script 41 never runs on vm400masc and is not copied there. Each step prints only `CUSTODY|<key>|<value>` lines: no key material, passphrase, credential or token.
+
+1. **Export and pre-verify.**
+
+   ```sh
+   export CAPE_CUSTODY_ROOT=~/.local/share/cape-vault-custody
+   export CAPE_R2_RCLONE_CONFIG=$CAPE_CUSTODY_ROOT/rclone-ro.conf
+   export CAPE_R2_SYNTHETIC_ID=synthetic-20261210T210129Z-d3ff46c5
+   export CAPE_EXPECTED_FINGERPRINT=<40-hex fingerprint from `41 status`>
+   bash 41-local-recovery-custody.sh export-1password-document
+   ```
+
+   The export is staged, read-only, in `$CAPE_CUSTODY_ROOT/1password-export/`. The script prints its path (and on WSL its `\\wsl.localhost\…` path), its SHA-256 and the folder for the returned copy. Pinentry may ask once to unlock the custodian key for export, and asks again for the temporary keyring.
+
+2. **Attach in 1Password (manual).**
+   1. In the 1Password desktop app, select the **Employee** vault and create a new **Document** item.
+   2. Title: `Cape Clergy Vault backup recovery key (OpenPGP, passphrase-protected) <last 16 fingerprint characters>`.
+   3. Attach the staged file from the printed path. On WSL, browse to the `\\wsl.localhost\…` path directly. Do not copy the file to a Windows folder, desktop, e-mail or chat first.
+   4. Notes (none of these is secret): the full fingerprint, the key expiry, the staged SHA-256, "passphrase not stored in this 1Password account", and "interim custody: replace with independent MTS custody before production backup acceptance".
+   5. Do **not** add the passphrase, R2 credentials or the rclone configuration to the item. Do not share the item with anyone else.
+   6. Save the item.
+
+3. **Return copy.** From the saved item, download or save the attached file. Save it into the printed returned-copy folder (`1password-export/returned/`). If the app saves it to Windows `Downloads` instead, note that path for the next step.
+
+4. **Confirm and clean up.**
+
+   ```sh
+   export CAPE_PASSPHRASE_OUTSIDE_1PASSWORD_ACCOUNT=YES
+   # Only if the returned copy is not in 1password-export/returned/:
+   # export CAPE_1PASSWORD_RETURNED_COPY="/mnt/c/Users/<user>/Downloads/<file name>"
+   bash 41-local-recovery-custody.sh confirm-1password-document
+   ```
+
+   The returned copy must be byte-identical to the verified export. The isolated decryption of the synthetic object is then repeated **using the returned copy**. On success the script:
+
+   - deletes the returned copy and the staged export
+   - removes the staging folder
+   - appends a non-secret line to `$CAPE_CUSTODY_ROOT/custody-records.tsv`: time, fingerprint, storage class, export SHA-256, result, synthetic ID and residual risk
+   - prints `INTERIM_1PASSWORD_CUSTODY_VERIFIED`
+
+   Deletion is an ordinary unlink. Its assurance on SSDs and Windows-mounted drives is limited, but the files are passphrase-protected.
+
+5. **Status.** `41 status` reports any leftover staged export, the last custody record and the residual risk.
+
+**If a step fails.**
+
+- Nothing is removed from the custodian keyring.
+- After a failed export, no staged file remains.
+- After a failed confirmation, the staged export and the returned copy are kept so the cause can be checked.
+- `41 discard-1password-export` removes staged and returned copies inside the custody root without writing a record. Delete any Windows copy and any incorrect 1Password item by hand.
+- Stop on any `FAIL`, especially `*_fallback_detected`, `returned_copy_differs_from_verified_export` or `custodian_key_is_not_the_expected_existing_key`.
+
+#### Residual custody risk (recorded)
+
+Holding the only off-workstation recovery copy in an employer-managed 1Password account is accepted **for the interim only**.
+
+| Item | Record |
+| --- | --- |
+| Risk | Access to the recovery copy depends on an employer-managed account. The employer's account administration, recovery, suspension or offboarding could remove the operator's access, or change who controls the account, independently of MTS. If the workstation keyring were lost at the same time, encrypted backups would be unrecoverable. |
+| What limits it | The export is passphrase-protected, and the passphrase is held outside that account. The workstation keyring remains the primary copy. The verified export digest and the verification are recorded locally. No credential or R2 token is stored with it. |
+| Owner | MTS key custodian; acceptance by the responsible office under G-1 and G-18 |
+| Outstanding requirement | **Permanent independent MTS custody**, such as an MTS-controlled dedicated vault or separately held encrypted media through `41 export-recovery-copy`, with its own verified isolated decryption. This is required **before production backup acceptance** (C2 sign-off and the `CAPE_BACKUP_ACCEPTED` attestation). Interim custody does not satisfy G-1. |
+| Reassessment triggers | Any change to the operator's employment or 1Password account, a key renewal or rotation, or permanent custody being completed. |
 
 ## Monitoring (`cape-vault-monitor`, script 24 revision 2; alert command, script 25)
 
@@ -184,7 +283,8 @@ Script 31 continues to refuse load while CPU pressure is unsafe. No unsafe exerc
 | --- | --- | --- |
 | A, B | 01, 10, 11 | **Passed** (operator-reported). Values above. |
 | C1 install | `20 install-backup` (uploads disabled) → `cape-vault-backup --r2-synthetic-check` → workstation `40 r2-synthetic-verify` | **GO on the backup-installation approval.** Synthetic data only; no production data leaves the host |
-| C2 first real backup | `20 install-backup` re-run with `CAPE_R2_UPLOAD_APPROVAL_REF` → `cape-vault-backup --approved-manual` → workstation `40 fetch-verify` → `40 restore-drill` (PG16) → `20 enable-backup-timer` | **NO-GO** until G-1, G-2, G-5, G-15 and G-16 are approved and the quiesce window is agreed |
+| C-K interim key custody | Workstation `41 export-1password-document` → manual 1Password Document item → `41 confirm-1password-document` | **GO on the operator decision** above. Synthetic object only. The residual risk is recorded and does not satisfy G-1 |
+| C2 first real backup | `20 install-backup` re-run with `CAPE_R2_UPLOAD_APPROVAL_REF` → `cape-vault-backup --approved-manual` → workstation `40 fetch-verify` → `40 restore-drill` (PG16) → `20 enable-backup-timer` | **NO-GO** until G-1, G-2, G-5, G-15 and G-16 are approved and the quiesce window is agreed. Backup **acceptance** also needs G-18 |
 | E monitoring | `20 set-alert-key` → `20 install-monitor` (24, 25) → `24 --synthetic-alert` → `24 --acknowledge` → `20 enable-monitor-timer` | **GO on the monitoring approval** once the alert sender, recipients and dedicated key exist (G-7) |
 | D capacity | 31 after the upgrade; time-bound residual-risk acceptance in G05 until then | **Deferred** |
 | F release | 02 → 04 → (09 only under a separate approval) | **NO-GO** until gates L01–L16 and G01–G05 are signed |
@@ -198,6 +298,7 @@ Validation:
 - The three embedded Bash wrappers pass `bash -n`.
 - The SQL in 11, 21 and 24 ran against a disposable migrated database.
 - No script contains a secret literal.
+- Revision 3 changes only script 41. It was re-validated with `bash -n`, ShellCheck 0.8.0 at `-S style` and compilation of its embedded Python. Script 40 is unchanged.
 
 | Script | SHA-256 | Where it runs |
 | --- | --- | --- |
@@ -215,7 +316,7 @@ Validation:
 | `31-controlled-capacity-observer.sh` | `e54231cd768a024c11d6f535d6af004523a0350a63f2bc710d54d963566e07eb` | VPS, after the upgrade |
 | `32-readonly-c1b-evidence-index.sh` | `694e8f6d6b171b6d5703d422350a7fe00b77a5b06731e7c34412eea8f4d3512d` | VPS |
 | `40-offhost-backup-custody.sh` | `5d2be2f020baae1f3d76fa319e7d757ea0e9bd84dc43a56f558d6a89b91902d9` | Workstation only |
-| `41-local-recovery-custody.sh` | `038deb70e5106f140970c113c6f83a5230c0b08779d2f41e6b8cedfe99cfbb79` | Workstation only |
+| `41-local-recovery-custody.sh` (revision 3) | `e7669c4c908891aa2ce30bff3755a4375748384de7c821e66a06b0706a21c4fd` | Workstation only |
 
 ### Local test evidence
 
@@ -256,6 +357,24 @@ All of these ran against disposable data only.
 - It wrote the recovery copy as files readable only by their owner and proved the copy imports.
 - The generated public key passed script 20's gate.
 - The full synthetic round-trip worked with this key.
+
+**Interim 1Password custody (41, revision 3).** Run with the same passphrase wrapper, the rclone stand-in (read-only remote) and a synthetic object encrypted to the public key only, named `synthetic-20261210T210129Z-d3ff46c5`.
+
+- Export and confirmation passed. The export reported 2 of 2 secret packets protected (`ITERATED_SALTED_AES128_MIN_COUNT_65011712`), and the negative control reported `NO_SECKEY` before the import.
+- A returned copy at a Windows-style path containing a space was confirmed, as was one in the default `returned/` folder. Both exports were then deleted and one record appended. `status` showed the record and the residual risk.
+- The custodian keyring's files were byte-identical before and after. No temporary GnuPG home, work directory or temporary agent remained.
+- These were refused:
+  - a second export while one was staged
+  - confirmation without the passphrase-separation attestation
+  - a missing returned copy, the staged file passed as the returned copy, and a modified returned copy
+  - a wrong pinned fingerprint
+  - an absent or malformed synthetic ID, and a tampered synthetic ciphertext
+  - a group-readable rclone configuration, and one with placeholders left
+  - a wrong passphrase in the isolated keyring (the returned copy was kept)
+  - an unprotected key (0 of 2 packets protected; nothing was staged)
+- Two deliberately broken copies of the script stopped with `isolated_home_not_empty_before_import_fallback_detected`. One pointed the isolated home at the custodian keyring; the other used `GNUPGHOME` with no `--homedir`.
+- `discard-1password-export` removed the staged export. The existing `export-recovery-copy` mode still passed.
+- No output contained key material, the test passphrase or credential names.
 
 **Installer (20), sandboxed.**
 
@@ -298,7 +417,8 @@ These are unchanged from revision 1:
 
 | # | Decision | Owner | Blocks |
 | --- | --- | --- | --- |
-| G-1 | Recovery-key custodian (MTS proposed), passphrase holder, recovery-media holder and location, separation of the three | Responsible office | C2 |
+| G-1 | Recovery-key custodian (MTS proposed), passphrase holder, recovery-copy holder and location, separation of the three | Responsible office | C2 |
+| G-18 | Replace interim 1Password Employee-vault custody with permanent independent MTS custody, verified by isolated decryption. Until then, record and accept the employer-managed account dependency as a residual custody risk | MTS key custodian; responsible office | Backup acceptance (C2 sign-off, `CAPE_BACKUP_ACCEPTED`) |
 | G-2 | Recovery workstation: identity, disk encryption, holders | MTS | C2 |
 | G-3 | VPS scratch policy (`ENCRYPTED_VOLUME_ATTESTED` or `HOST_DISK_RISK_ACCEPTED`) | Infrastructure | C1 |
 | G-4 | Nightly 02:00 SAST quiesce of the four Cape units (brief Cape outage) and the manual-backup window | Service owner | C2 |
@@ -327,6 +447,7 @@ Stop and preserve the output on any of the following:
 - an R2 read-back mismatch
 - a quarantined pair
 - a restore verification failure
+- a custody verification failure, including any `*_fallback_detected` value or a returned copy that differs from the verified export
 - an alert delivery failure
 - a capacity abort
 - a missing approval
