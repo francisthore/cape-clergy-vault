@@ -8,6 +8,8 @@ Status at a glance:
 - **The backup/R2, monitoring and release batches are prepared.** Each one still needs the approvals listed for it.
 - **The controlled capacity exercise is deferred.** It waits for the planned VPS upgrade.
 
+**Remaining decisions, launch blockers and execution commands are consolidated in the [V1 final approval register](v1-final-approval-register.md).**
+
 This package follows on from the [C3 consolidated package](phase-c3-consolidated-production-package.md), the [C2 gate matrix](phase-c2-production-acceptance-reconciliation.md) and the [V1 deployment record](v1-production-deployment-record.md). It does not replace them.
 
 The application candidate is unchanged: `.local/releases/cape-vault-v1-HuhIjVVN.tar.gz`, SHA-256 `5eb1351294c7538bd21823e27f4df7073540cba90ee3d5446c336922a2db2d4e`.
@@ -211,7 +213,7 @@ Holding the only off-workstation recovery copy in an employer-managed 1Password 
 | Risk | Access to the recovery copy depends on an employer-managed account. The employer's account administration, recovery, suspension or offboarding could remove the operator's access, or change who controls the account, independently of MTS. If the workstation keyring were lost at the same time, encrypted backups would be unrecoverable. |
 | What limits it | The export is passphrase-protected, and the passphrase is held outside that account. The workstation keyring remains the primary copy. The verified export digest and the verification are recorded locally. No credential or R2 token is stored with it. |
 | Owner | MTS key custodian; acceptance by the responsible office under G-1 and G-18 |
-| Outstanding requirement | **Permanent independent MTS custody**, such as an MTS-controlled dedicated vault or separately held encrypted media through `41 export-recovery-copy`, with its own verified isolated decryption. This is required **before production backup acceptance** (C2 sign-off and the `CAPE_BACKUP_ACCEPTED` attestation). Interim custody does not satisfy G-1. |
+| Outstanding requirement | **Permanent independent MTS custody**, such as an MTS-controlled dedicated vault or separately held encrypted media through `41 export-recovery-copy`, with its own verified isolated decryption. This is required **before production backup acceptance** (C2 sign-off and the `CAPE_BACKUP_ACCEPTED` attestation). Interim custody does not satisfy G-1. A signed, time-limited G05 exception is permitted under the conditions in the [final approval register](v1-final-approval-register.md#2-custody-exception-review-g-1-and-g-18). It never counts as independent custody. |
 | Reassessment triggers | Any change to the operator's employment or 1Password account, a key renewal or rotation, or permanent custody being completed. |
 
 ## Monitoring (`cape-vault-monitor`, script 24 revision 2; alert command, script 25)
@@ -283,9 +285,9 @@ Script 31 continues to refuse load while CPU pressure is unsafe. No unsafe exerc
 | --- | --- | --- |
 | A, B | 01, 10, 11 | **Passed** (operator-reported). Values above. |
 | C1 install | `20 install-backup` (uploads disabled) → `cape-vault-backup --r2-synthetic-check` → workstation `40 r2-synthetic-verify` | **GO on the backup-installation approval.** Synthetic data only; no production data leaves the host |
-| C-K interim key custody | Workstation `41 export-1password-document` → manual 1Password Document item → `41 confirm-1password-document` | **GO on the operator decision** above. Synthetic object only. The residual risk is recorded and does not satisfy G-1 |
+| C-K interim key custody | Workstation `41 export-1password-document` → manual 1Password Document item → `41 confirm-1password-document` | **Passed** (operator-reported 10 December). The residual risk is recorded and does not by itself satisfy G-1 |
 | C2 first real backup | `20 install-backup` re-run with `CAPE_R2_UPLOAD_APPROVAL_REF` → `cape-vault-backup --approved-manual` → workstation `40 fetch-verify` → `40 restore-drill` (PG16) → `20 enable-backup-timer` | **NO-GO** until G-1, G-2, G-5, G-15 and G-16 are approved and the quiesce window is agreed. Backup **acceptance** also needs G-18 |
-| E monitoring | `20 set-alert-key` → `20 install-monitor` (24, 25) → `24 --synthetic-alert` → `24 --acknowledge` → `20 enable-monitor-timer` | **GO on the monitoring approval** once the alert sender, recipients and dedicated key exist (G-7) |
+| E monitoring | `20 set-alert-key` → `20 install-monitor` (24, 25) → `24 --synthetic-alert` → `24 --acknowledge` → `20 enable-monitor-timer` | **Passed** (operator-reported 10 December): alert delivery, 70-second acknowledgement, timer enabled, scheduled run and automatic warning. See the [final approval register](v1-final-approval-register.md) |
 | D capacity | 31 after the upgrade; time-bound residual-risk acceptance in G05 until then | **Deferred** |
 | F release | 02 → 04 → (09 only under a separate approval) | **NO-GO** until gates L01–L16 and G01–G05 are signed |
 
@@ -418,7 +420,7 @@ These are unchanged from revision 1:
 | # | Decision | Owner | Blocks |
 | --- | --- | --- | --- |
 | G-1 | Recovery-key custodian (MTS proposed), passphrase holder, recovery-copy holder and location, separation of the three | Responsible office | C2 |
-| G-18 | Replace interim 1Password Employee-vault custody with permanent independent MTS custody, verified by isolated decryption. Until then, record and accept the employer-managed account dependency as a residual custody risk | MTS key custodian; responsible office | Backup acceptance (C2 sign-off, `CAPE_BACKUP_ACCEPTED`) |
+| G-18 | Replace interim 1Password Employee-vault custody with permanent independent MTS custody, verified by isolated decryption. Until then, either record a signed time-limited exception under G05 (conditions X1–X8 in the [final approval register](v1-final-approval-register.md#2-custody-exception-review-g-1-and-g-18)), or treat backup acceptance as blocked | MTS key custodian; responsible office | Backup acceptance (C2 sign-off, `CAPE_BACKUP_ACCEPTED`) |
 | G-2 | Recovery workstation: identity, disk encryption, holders | MTS | C2 |
 | G-3 | VPS scratch policy (`ENCRYPTED_VOLUME_ATTESTED` or `HOST_DISK_RISK_ACCEPTED`) | Infrastructure | C1 |
 | G-4 | Nightly 02:00 SAST quiesce of the four Cape units (brief Cape outage) and the manual-backup window | Service owner | C2 |
